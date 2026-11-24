@@ -31,6 +31,9 @@ import {
   ASSESSMENT_PRESET_TEMPLATES,
   AssessmentQuestionType,
   ARAH_PEMBINAAN_RECOMMENDATIONS,
+  getChoiceLabelByScore,
+  getChoicesForQuestion,
+  getNumberUnitLabelForQuestion,
   getReadinessCategory,
   OFFICIAL_30_INSTRUMEN_QUESTIONS,
   PresetQuestionItem,
@@ -1121,122 +1124,141 @@ export function AsesmenClient({
                       {q.questionText}
                     </p>
                     {q.helpText && (
-                      <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
-                        {q.helpText}
+                      <p className="mt-1 text-[12px] font-medium text-slate-500 dark:text-slate-400">
+                        Pilihan jawaban/pengisian:{" "}
+                        <span className="font-semibold text-[#142b45] dark:text-slate-200">
+                          {q.helpText}
+                        </span>
                       </p>
                     )}
 
-                    {/* 1. Pertanyaan Skala 0-3 (Bagian E Instrumen) */}
-                    {q.questionType === "SCALE_0_3" && (
-                      <div className="mt-3 space-y-2.5">
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
-                          {[0, 1, 2, 3].map((sc) => {
-                            const active = currentAns.scaleValue === sc;
-                            const def = SCALE_0_3_DEFINITIONS[sc];
-                            return (
-                              <button
-                                key={sc}
-                                type="button"
-                                onClick={() =>
+                    {/* 1. Pertanyaan Pilihan Jawaban Sesuai Kolom "Pilihan jawaban/pengisian" (Skala 0-3) */}
+                    {q.questionType === "SCALE_0_3" &&
+                      (() => {
+                        const questionChoices = getChoicesForQuestion(q);
+                        return (
+                          <div className="mt-3 space-y-2.5">
+                            <div
+                              className={`grid grid-cols-1 gap-2 ${
+                                questionChoices.length === 3
+                                  ? "sm:grid-cols-3"
+                                  : "sm:grid-cols-4"
+                              }`}
+                            >
+                              {questionChoices.map((choice) => {
+                                const active =
+                                  currentAns.scaleValue === choice.score;
+                                return (
+                                  <button
+                                    key={choice.label}
+                                    type="button"
+                                    onClick={() =>
+                                      setAnswerState((prev) => ({
+                                        ...prev,
+                                        [q.id]: {
+                                          ...currentAns,
+                                          scaleValue: choice.score,
+                                        },
+                                      }))
+                                    }
+                                    className={`flex items-center justify-between gap-2 rounded-[8px] border px-3.5 py-2.5 text-left transition ${
+                                      active
+                                        ? "border-[#087f80] bg-[#087f80] text-white shadow-xs"
+                                        : "border-[#e1e8f0] bg-white text-[#142b45] hover:border-[#087f80] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    }`}
+                                  >
+                                    <span className="text-[13px] font-bold">
+                                      {choice.label}
+                                    </span>
+                                    <span
+                                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                                        active
+                                          ? "bg-white/20 text-white"
+                                          : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                                      }`}
+                                    >
+                                      Skor {choice.score}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            <input
+                              type="text"
+                              value={currentAns.textAnswer}
+                              onChange={(e) =>
+                                setAnswerState((prev) => ({
+                                  ...prev,
+                                  [q.id]: {
+                                    ...currentAns,
+                                    textAnswer: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder="Bukti dukung / catatan (cantumkan nomor SK, SOP, dokumen perencanaan, metadata, atau tautan)..."
+                              className="h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] dark:border-slate-700 dark:bg-slate-900"
+                            />
+                          </div>
+                        );
+                      })()}
+
+                    {/* 2. Pertanyaan Jumlah Aktual ("Jumlah orang: ...." / "Jumlah kegiatan: ....") */}
+                    {q.questionType === "NUMBER" &&
+                      (() => {
+                        const unitLabel = getNumberUnitLabelForQuestion(q);
+                        return (
+                          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                            <div>
+                              <label className="block text-[11px] font-bold text-[#10345b] dark:text-blue-300">
+                                {unitLabel}:
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={
+                                  currentAns.scaleValue !== null &&
+                                  currentAns.scaleValue !== undefined
+                                    ? currentAns.scaleValue
+                                    : 0
+                                }
+                                onChange={(e) =>
                                   setAnswerState((prev) => ({
                                     ...prev,
                                     [q.id]: {
                                       ...currentAns,
-                                      scaleValue: sc,
+                                      scaleValue: Math.max(
+                                        0,
+                                        Number(e.target.value || 0)
+                                      ),
                                     },
                                   }))
                                 }
-                                className={`flex flex-col items-start rounded-[8px] border p-2.5 text-left transition ${
-                                  active
-                                    ? "border-[#087f80] bg-[#087f80] text-white"
-                                    : "border-[#e1e8f0] bg-white text-[#142b45] hover:border-[#087f80] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                                }`}
-                              >
-                                <span className="text-[12px] font-bold">
-                                  {def.title}
-                                </span>
-                                <span
-                                  className={`mt-0.5 text-[10px] leading-snug ${
-                                    active ? "text-[#90dfd7]" : "text-slate-500"
-                                  }`}
-                                >
-                                  {def.desc}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <input
-                          type="text"
-                          value={currentAns.textAnswer}
-                          onChange={(e) =>
-                            setAnswerState((prev) => ({
-                              ...prev,
-                              [q.id]: {
-                                ...currentAns,
-                                textAnswer: e.target.value,
-                              },
-                            }))
-                          }
-                          placeholder="Bukti dukung / catatan (cantumkan nomor SK, SOP, dokumen perencanaan, metadata, atau tautan)..."
-                          className="h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] dark:border-slate-700 dark:bg-slate-900"
-                        />
-                      </div>
-                    )}
-
-                    {/* 2. Pertanyaan Jumlah Aktual (No. 5, 6, 7, 11) */}
-                    {q.questionType === "NUMBER" && (
-                      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                        <div>
-                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                            Jumlah Aktual (Angka):
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={
-                              currentAns.scaleValue !== null &&
-                              currentAns.scaleValue !== undefined
-                                ? currentAns.scaleValue
-                                : 0
-                            }
-                            onChange={(e) =>
-                              setAnswerState((prev) => ({
-                                ...prev,
-                                [q.id]: {
-                                  ...currentAns,
-                                  scaleValue: Math.max(
-                                    0,
-                                    Number(e.target.value || 0)
-                                  ),
-                                },
-                              }))
-                            }
-                            className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 font-bold text-[#10345b] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                            Keterangan / Rincian (Opsional):
-                          </label>
-                          <input
-                            type="text"
-                            value={currentAns.textAnswer}
-                            onChange={(e) =>
-                              setAnswerState((prev) => ({
-                                ...prev,
-                                [q.id]: {
-                                  ...currentAns,
-                                  textAnswer: e.target.value,
-                                },
-                              }))
-                            }
-                            placeholder="Sebutkan rincian unit/pegawai atau nama kegiatan..."
-                            className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] dark:border-slate-700 dark:bg-slate-900"
-                          />
-                        </div>
-                      </div>
-                    )}
+                                className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 font-bold text-[#10345b] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                              />
+                            </div>
+                            <div className="sm:col-span-2">
+                              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                Keterangan / Rincian (Opsional):
+                              </label>
+                              <input
+                                type="text"
+                                value={currentAns.textAnswer}
+                                onChange={(e) =>
+                                  setAnswerState((prev) => ({
+                                    ...prev,
+                                    [q.id]: {
+                                      ...currentAns,
+                                      textAnswer: e.target.value,
+                                    },
+                                  }))
+                                }
+                                placeholder="Sebutkan rincian unit/pegawai atau nama kegiatan..."
+                                className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                     {/* 3. Fallback Skala 1-5 */}
                     {q.questionType === "SCALE_1_5" && (
@@ -1534,14 +1556,15 @@ export function AsesmenClient({
                           <>
                             {q.questionType === "NUMBER" ? (
                               <p className="font-bold text-[#1557b0] dark:text-blue-300">
-                                Jumlah Aktual: {ans.scaleValue ?? 0}
+                                {getNumberUnitLabelForQuestion(q)}:{" "}
+                                {ans.scaleValue ?? 0}
                               </p>
                             ) : q.questionType === "SCALE_0_3" &&
                               ans.scaleValue !== null &&
                               ans.scaleValue !== undefined ? (
                               <p className="font-bold text-[#087f80]">
-                                {SCALE_0_3_DEFINITIONS[ans.scaleValue]?.title ||
-                                  `Skor ${ans.scaleValue}`}
+                                {getChoiceLabelByScore(q, ans.scaleValue)} (Skor{" "}
+                                {ans.scaleValue})
                               </p>
                             ) : ans.scaleValue !== null &&
                               ans.scaleValue !== undefined ? (

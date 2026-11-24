@@ -17,41 +17,13 @@ import {
   ArrowRight,
   LockKeyhole,
   MapPin,
-  Sparkles,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const DEMO_ACCOUNTS = [
-  {
-    label: "Superadmin BPS",
-    roleBadge: "Superadmin",
-    email: "superadmin@bps-berau.go.id",
-    desc: "Kelola akun & Impersonasi semua peran",
-  },
-  {
-    label: "Pembina Sektoral (BPS)",
-    roleBadge: "Pembina BPS",
-    email: "pembina@bps-berau.go.id",
-    desc: "Penilaian skor 1–5, PDF viewer & reviu OPD",
-  },
-  {
-    label: "Operator Dinkes Berau",
-    roleBadge: "Operator OPD",
-    email: "operator.dinkes@beraukab.go.id",
-    desc: "Unggah & kelola bukti dukung EPSS Dinkes",
-  },
-  {
-    label: "Operator Diskominfo",
-    roleBadge: "Walidata OPD",
-    email: "operator.diskominfo@beraukab.go.id",
-    desc: "Unggah & kelola bukti dukung Diskominfo",
-  },
-];
-
 export function LoginClient() {
   const router = useRouter();
-  const [email, setEmail] = React.useState("pembina@bps-berau.go.id");
-  const [password, setPassword] = React.useState("sigap2026");
+  const [email, setEmail] = React.useState("");
+  const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [rememberMe, setRememberMe] = React.useState(true);
   const [loading, setLoading] = React.useState(false);
@@ -82,12 +54,6 @@ export function LoginClient() {
       setError("Gagal menghubungi peladen autentikasi. Periksa koneksi Anda.");
       setLoading(false);
     }
-  }
-
-  function handleQuickSelect(demoEmail: string) {
-    setEmail(demoEmail);
-    setPassword("sigap2026");
-    setError(null);
   }
 
   return (
@@ -391,9 +357,6 @@ export function LoginClient() {
                 </span>
                 <span>Ingat sesi perangkat ini</span>
               </button>
-              <span className="text-[12px] text-[#1557b0] dark:text-blue-400">
-                Sandi bawaan: <strong>sigap2026</strong>
-              </span>
             </div>
 
             <button
@@ -426,49 +389,6 @@ export function LoginClient() {
                 <ClipboardList className="h-3.5 w-3.5" />
                 <span>Isi Asesmen</span>
               </Link>
-            </div>
-          </div>
-
-          {/* Informasi akses & Akun Simulasi Cepat (4:3123) */}
-          <div
-            className="mt-6 rounded-[10px] border border-[#e1e8f0] bg-[#f8fafc] p-4 dark:border-slate-800 dark:bg-slate-900/70"
-            data-node-id="4:3123"
-          >
-            <div className="flex items-center justify-between">
-              <p className="flex items-center gap-1.5 text-[12px] font-semibold text-[#10345b] dark:text-blue-300">
-                <Sparkles className="h-3.5 w-3.5 text-[#087f80]" />
-                Pilih Cepat Akun Demo (Sandi: sigap2026)
-              </p>
-              <span className="text-[11px] text-slate-500">Klik untuk isi</span>
-            </div>
-            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {DEMO_ACCOUNTS.map((acc) => {
-                const isSelected = email === acc.email;
-                return (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => handleQuickSelect(acc.email)}
-                    className={`flex flex-col items-start rounded-[8px] border p-2.5 text-left transition ${
-                      isSelected
-                        ? "border-[#1557b0] bg-[#ebf3ff]/70 dark:border-blue-500 dark:bg-blue-950/60"
-                        : "border-[#e1e8f0] bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
-                    }`}
-                  >
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <span className="text-[12px] font-semibold text-[#142b45] dark:text-white">
-                        {acc.label}
-                      </span>
-                      <span className="rounded bg-[#10345b]/10 px-1.5 py-0.5 text-[10px] font-medium text-[#10345b] dark:bg-blue-900/50 dark:text-blue-300">
-                        {acc.roleBadge}
-                      </span>
-                    </div>
-                    <span className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                      {acc.desc}
-                    </span>
-                  </button>
-                );
-              })}
             </div>
           </div>
 
