@@ -18,6 +18,11 @@ interface IncomingAnswer {
   textAnswer?: string | null;
 }
 
+interface IncomingAssessorScore {
+  questionId: string;
+  scaleValue: number | null;
+}
+
 export async function POST(request: Request) {
   try {
     const session = await getActiveSession();
@@ -44,9 +49,10 @@ export async function POST(request: Request) {
       const title = (body.title as string | undefined)?.trim();
       const description = (body.description as string | undefined)?.trim() || "";
       const category =
-        (body.category as string | undefined) || "Diagnostik Pra-EPSS";
+        (body.category as string | undefined) ||
+        "Kuesioner Kesiapan OPD (7 Aspek)";
       const periodYear = Number(body.periodYear || 2026);
-      const dueDateStr = (body.dueDate as string | undefined) || "2026-12-15";
+      const dueDateStr = (body.dueDate as string | undefined) || "2026-12-20";
       const isPublic =
         typeof body.isPublic === "boolean" ? body.isPublic : true;
       const targetOpdId =
@@ -59,7 +65,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Judul asesmen dan minimal 1 butir pertanyaan wajib diisi.",
+              "Judul kuesioner dan minimal 1 butir pertanyaan wajib diisi.",
           },
           { status: 400 }
         );
@@ -70,18 +76,21 @@ export async function POST(request: Request) {
           title,
           description:
             description ||
-            "Instrumen asesmen kesiapan statistik sektoral Perangkat Daerah Kabupaten Berau.",
+            "Instrumen ini digunakan untuk memetakan kondisi aktual OPD, mengenali kebutuhan pembinaan, dan menyusun tindak lanjut peningkatan kualitas Statistik Sektoral.",
           category,
           periodYear,
           status: "AKTIF",
-          ...(isPublic !== undefined ? ({ isPublic } as Record<string, unknown>) : {}),
+          ...(isPublic !== undefined
+            ? ({ isPublic } as Record<string, unknown>)
+            : {}),
           dueDate: new Date(`${dueDateStr}T23:59:59.000Z`),
           targetOpdId,
           createdById: effectiveUser.id,
           questions: {
             create: questions.map((q, idx) => ({
               order: idx + 1,
-              domainCode: q.domainCode || "I. Kelembagaan dan Tata Kelola",
+              domainCode:
+                q.domainCode || "I. KELEMBAGAAN DAN TATA KELOLA STATISTIK",
               indicatorRef: q.indicatorRef || null,
               questionText: q.questionText.trim(),
               helpText: q.helpText?.trim() || null,
@@ -97,7 +106,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        message: `Paket asesmen "${created.title}" berhasil diterbitkan.`,
+        message: `Paket kuesioner "${created.title}" berhasil diterbitkan.`,
         assessmentId: created.id,
       });
     }
@@ -160,17 +169,15 @@ export async function POST(request: Request) {
       });
     }
 
-    // 3. SUBMIT_RESPONSE (Operator OPD yang login, Superadmin, ATAU Responden Umum tanpa login jika isPublic=true)
+    // 3. SUBMIT_RESPONSE (Operator OPD login, Superadmin, atau Responden Umum tanpa login)
+    // Sesuai PDF Kuesioner Petunjuk No. 5: Responden memilih pilihan jawaban & mengisi bukti/catatan.
+    // Skor 0–3 diisi oleh petugas penilai BPS pada tahap Reviu.
     if (action === "SUBMIT_RESPONSE") {
       const assessmentId = body.assessmentId as string;
       const requestedOpdId = body.opdId as string | undefined;
       const submitMode = body.submitMode === "DRAF" ? "DRAF" : "DIKIRIM";
       const summaryNotes =
         (body.summaryNotes as string | undefined)?.trim() || null;
-      const respondentName =
-        (body.respondentName as string | undefined)?.trim() || null;
-      const respondentNip =
-        (body.respondentNip as string | undefined)?.trim() || null;
       const answers = (body.answers as IncomingAnswer[]) || [];
 
       const assessment = await prisma.assessment.findUnique({
@@ -180,19 +187,20 @@ export async function POST(request: Request) {
 
       if (!assessment) {
         return NextResponse.json(
-          { error: "Paket asesmen tidak ditemukan." },
+          { error: "Paket kuesioner assessment tidak ditemukan." },
           { status: 404 }
         );
       }
 
       if (assessment.status === "DITUTUP") {
         return NextResponse.json(
-          { error: "Periode pengisian asesmen ini telah ditutup oleh Pembina." },
+          {
+            error: "Periode pengisian assessment ini telah ditutup oleh Pembina.",
+          },
           { status: 400 }
         );
       }
 
-      // Jika pengguna tidak login, pastikan asesmen memang berstatus Umum (isPublic)
       const isPublicAssessment =
         (assessment as unknown as { isPublic?: boolean }).isPublic ?? true;
       if (!effectiveUser && !isPublicAssessment) {
@@ -205,7 +213,6 @@ export async function POST(request: Request) {
         );
       }
 
-      // Tentukan OPD: Jika Operator OPD login -> kunci ke OPD miliknya; jika Umum / Superadmin -> gunakan requestedOpdId
       const resolvedOpdId =
         effectiveUser?.role === "OPERATOR_OPD"
           ? effectiveUser.opdId
@@ -213,7 +220,7 @@ export async function POST(request: Request) {
 
       if (!assessmentId || !resolvedOpdId) {
         return NextResponse.json(
-          { error: "Silakan pilih Instansi Perangkat Daerah (OPD) Anda." },
+          { error: "Silakan pilih Nama OPD Anda." },
           { status: 400 }
         );
       }
@@ -225,68 +232,63 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Anda hanya dapat mengisi asesmen untuk instansi OPD Anda sendiri.",
+              "Anda hanya dapat mengisi assessment untuk instansi OPD Anda sendiri.",
           },
           { status: 403 }
         );
       }
 
-      // Compute readiness score & percentage according to Instrumen Assessment Section F:
-      // Nilai Kesiapan = (Total Skor Diperoleh ÷ Total Skor Maksimal) × 100
-      // Pertanyaan jumlah (NUMBER) tidak langsung dikonversi menjadi skor.
       const questionMap = new Map(
         assessment.questions.map((q) => [q.id, q])
       );
-      let obtainedWeightedScore = 0;
-      let maxPossibleWeightedScore = 0;
-      let uses0To3Scale = false;
 
-      for (const ans of answers) {
-        const q = questionMap.get(ans.questionId);
-        if (!q || q.questionType === "NUMBER" || q.questionType === "TEXT") {
-          continue;
+      // Cek apakah sudah ada respons sebelumnya (misalnya jika pernah dinilai Pembina)
+      const existingResp = await prisma.assessmentResponse.findUnique({
+        where: {
+          assessmentId_opdId: {
+            assessmentId,
+            opdId: resolvedOpdId,
+          },
+        },
+        include: { answers: true },
+      });
+
+      const existingAnswerMap = new Map(
+        (existingResp?.answers || []).map((a) => [a.questionId, a])
+      );
+
+      // Untuk tipe non-SCALE_0_3 (misalnya kuesioner kustom SCALE_1_5), tetap dukung skor langsung
+      const hasScale03 = assessment.questions.some(
+        (q) => q.questionType === "SCALE_0_3"
+      );
+
+      let readinessScore: number | null = existingResp?.readinessScore ?? null;
+      let readinessPct: number | null = existingResp?.readinessPct ?? null;
+
+      if (!hasScale03) {
+        let obtained = 0;
+        let maxScore = 0;
+        for (const ans of answers) {
+          const q = questionMap.get(ans.questionId);
+          if (!q || q.questionType === "NUMBER" || q.questionType === "TEXT") {
+            continue;
+          }
+          const w = q.weight > 0 ? q.weight : 1;
+          if (q.questionType === "SCALE_1_5" && ans.scaleValue) {
+            const val = Math.min(5, Math.max(1, Number(ans.scaleValue)));
+            obtained += val * w;
+            maxScore += 5 * w;
+          } else if (q.questionType === "YES_NO" && ans.yesNoValue) {
+            const val = ans.yesNoValue === "YA" ? 3 : 0;
+            obtained += val * w;
+            maxScore += 3 * w;
+          }
         }
-        const w = q.weight > 0 ? q.weight : 1;
-
-        if (q.questionType === "SCALE_0_3") {
-          uses0To3Scale = true;
-          const val =
-            ans.scaleValue !== undefined && ans.scaleValue !== null
-              ? Math.min(3, Math.max(0, Number(ans.scaleValue)))
-              : 0;
-          obtainedWeightedScore += val * w;
-          maxPossibleWeightedScore += 3 * w;
-        } else if (q.questionType === "SCALE_1_5" && ans.scaleValue) {
-          const val = Math.min(5, Math.max(1, Number(ans.scaleValue)));
-          obtainedWeightedScore += val * w;
-          maxPossibleWeightedScore += 5 * w;
-        } else if (q.questionType === "YES_NO" && ans.yesNoValue) {
-          const val = ans.yesNoValue === "YA" ? 3 : 0;
-          obtainedWeightedScore += val * w;
-          maxPossibleWeightedScore += 3 * w;
+        if (maxScore > 0) {
+          readinessPct = Math.round((obtained / maxScore) * 100);
+          readinessScore = Number(((obtained / maxScore) * 5).toFixed(2));
         }
       }
-
-      const readinessPct =
-        maxPossibleWeightedScore > 0
-          ? Math.round((obtainedWeightedScore / maxPossibleWeightedScore) * 100)
-          : 0;
-      const readinessScore =
-        maxPossibleWeightedScore > 0
-          ? Number(
-              (
-                (obtainedWeightedScore / maxPossibleWeightedScore) *
-                (uses0To3Scale ? 3 : 5)
-              ).toFixed(2)
-            )
-          : 0;
-
-      const extraNotesWithRespondent =
-        !effectiveUser && respondentName
-          ? `[Pengisi Umum: ${respondentName}${
-              respondentNip ? ` — ${respondentNip}` : ""
-            }] ${summaryNotes || ""}`.trim()
-          : summaryNotes;
 
       const responseRecord = await prisma.assessmentResponse.upsert({
         where: {
@@ -300,7 +302,7 @@ export async function POST(request: Request) {
           status: submitMode,
           readinessScore,
           readinessPct,
-          summaryNotes: extraNotesWithRespondent,
+          summaryNotes,
           submittedAt: submitMode === "DIKIRIM" ? new Date() : undefined,
         },
         create: {
@@ -310,14 +312,33 @@ export async function POST(request: Request) {
           status: submitMode,
           readinessScore,
           readinessPct,
-          summaryNotes: extraNotesWithRespondent,
+          summaryNotes,
           submittedAt: submitMode === "DIKIRIM" ? new Date() : null,
         },
       });
 
-      // Upsert each answer
       for (const ans of answers) {
-        if (!questionMap.has(ans.questionId)) continue;
+        const q = questionMap.get(ans.questionId);
+        if (!q) continue;
+
+        const prevAns = existingAnswerMap.get(ans.questionId);
+
+        let nextScaleValue: number | null = null;
+        if (q.questionType === "NUMBER") {
+          nextScaleValue =
+            ans.scaleValue !== undefined && ans.scaleValue !== null
+              ? Math.max(0, Number(ans.scaleValue))
+              : 0;
+        } else if (q.questionType === "SCALE_0_3") {
+          // Pertahankan skor petugas penilai BPS bila sebelumnya sudah dinilai; jangan diisi oleh responden
+          nextScaleValue = prevAns?.scaleValue ?? null;
+        } else {
+          nextScaleValue =
+            ans.scaleValue !== undefined && ans.scaleValue !== null
+              ? Number(ans.scaleValue)
+              : null;
+        }
+
         await prisma.assessmentAnswer.upsert({
           where: {
             responseId_questionId: {
@@ -326,21 +347,15 @@ export async function POST(request: Request) {
             },
           },
           update: {
-            scaleValue:
-              ans.scaleValue !== undefined && ans.scaleValue !== null
-                ? Number(ans.scaleValue)
-                : null,
-            yesNoValue: ans.yesNoValue || null,
+            scaleValue: nextScaleValue,
+            yesNoValue: ans.yesNoValue?.trim() || null,
             textAnswer: ans.textAnswer?.trim() || null,
           },
           create: {
             responseId: responseRecord.id,
             questionId: ans.questionId,
-            scaleValue:
-              ans.scaleValue !== undefined && ans.scaleValue !== null
-                ? Number(ans.scaleValue)
-                : null,
-            yesNoValue: ans.yesNoValue || null,
+            scaleValue: nextScaleValue,
+            yesNoValue: ans.yesNoValue?.trim() || null,
             textAnswer: ans.textAnswer?.trim() || null,
           },
         });
@@ -352,12 +367,12 @@ export async function POST(request: Request) {
         readinessPct,
         message:
           submitMode === "DIKIRIM"
-            ? "Jawaban asesmen berhasil dikirim ke Pembina Sektoral BPS Kabupaten Berau."
-            : "Draf jawaban asesmen berhasil disimpan.",
+            ? "Jawaban kuesioner berhasil dikirim. Skor 0–3 akan dinilai oleh Petugas Penilai BPS Kabupaten Berau setelah menelaah jawaban dan bukti dukung."
+            : "Draf jawaban kuesioner berhasil disimpan.",
       });
     }
 
-    // 4. REVIEW_RESPONSE (Pembina Sektoral BPS & Superadmin memberikan umpan balik)
+    // 4. REVIEW_RESPONSE (Petugas Penilai BPS / Pembina Sektoral & Superadmin menilai Skor 0-3 per butir & memberi Arahan Pembinaan)
     if (action === "REVIEW_RESPONSE") {
       if (
         !effectiveUser ||
@@ -367,7 +382,7 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             error:
-              "Hanya Pembina Sektoral BPS atau Superadmin yang dapat mereviu hasil asesmen.",
+              "Hanya Pembina Sektoral BPS atau Superadmin yang dapat menilai dan mereviu hasil assessment.",
           },
           { status: 403 }
         );
@@ -376,19 +391,107 @@ export async function POST(request: Request) {
       const responseId = body.responseId as string;
       const pembinaFeedback =
         (body.pembinaFeedback as string | undefined)?.trim() || "";
+      const assessorScores =
+        (body.assessorScores as IncomingAssessorScore[] | undefined) || [];
 
       if (!responseId || !pembinaFeedback) {
         return NextResponse.json(
-          { error: "Catatan rekomendasi Pembina wajib diisi." },
+          { error: "Arahan pembinaan / catatan rekomendasi Pembina wajib diisi." },
           { status: 400 }
         );
       }
+
+      const targetResp = await prisma.assessmentResponse.findUnique({
+        where: { id: responseId },
+        include: {
+          assessment: {
+            include: { questions: true },
+          },
+          answers: true,
+        },
+      });
+
+      if (!targetResp) {
+        return NextResponse.json(
+          { error: "Data respons OPD tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+
+      const questionMap = new Map(
+        targetResp.assessment.questions.map((q) => [q.id, q])
+      );
+
+      // Simpan skor penilai (0-3) pada setiap butir yang diberi skor (kecuali NUMBER: no 5, 6, 7, 11)
+      if (assessorScores.length > 0) {
+        for (const item of assessorScores) {
+          const q = questionMap.get(item.questionId);
+          if (!q || q.questionType === "NUMBER" || q.questionType === "TEXT") {
+            continue;
+          }
+          if (item.scaleValue === null || item.scaleValue === undefined) {
+            continue;
+          }
+          const clamped = Math.min(3, Math.max(0, Number(item.scaleValue)));
+          await prisma.assessmentAnswer.upsert({
+            where: {
+              responseId_questionId: {
+                responseId: targetResp.id,
+                questionId: item.questionId,
+              },
+            },
+            update: {
+              scaleValue: clamped,
+            },
+            create: {
+              responseId: targetResp.id,
+              questionId: item.questionId,
+              scaleValue: clamped,
+            },
+          });
+        }
+      }
+
+      // Hitung ulang Nilai Kesiapan = (Total Skor Diperoleh ÷ Total Skor Maksimal) × 100
+      const updatedAnswers = await prisma.assessmentAnswer.findMany({
+        where: { responseId: targetResp.id },
+      });
+      const updatedAnsMap = new Map(
+        updatedAnswers.map((a) => [a.questionId, a])
+      );
+
+      let totalObtained = 0;
+      let totalMax = 0;
+
+      for (const q of targetResp.assessment.questions) {
+        if (q.questionType === "NUMBER" || q.questionType === "TEXT") {
+          continue;
+        }
+        const ans = updatedAnsMap.get(q.id);
+        const maxPerQ = q.questionType === "SCALE_1_5" ? 5 : 3;
+        if (ans && ans.scaleValue !== null && ans.scaleValue !== undefined) {
+          totalObtained += ans.scaleValue;
+          totalMax += maxPerQ;
+        } else {
+          // Butir berskor yang belum diisi skornya tetap dihitung ke penyebut maksimal
+          totalMax += maxPerQ;
+        }
+      }
+
+      const finalPct =
+        totalMax > 0 ? Math.round((totalObtained / totalMax) * 100) : 0;
+      const finalScore =
+        totalMax > 0
+          ? Number(((totalObtained / totalMax) * 3).toFixed(2))
+          : 0;
 
       await prisma.assessmentResponse.update({
         where: { id: responseId },
         data: {
           status: "DIREVIU",
           pembinaFeedback,
+          readinessScore: finalScore,
+          readinessPct: finalPct,
           reviewedById: effectiveUser.id,
           reviewedAt: new Date(),
         },
@@ -396,8 +499,9 @@ export async function POST(request: Request) {
 
       return NextResponse.json({
         ok: true,
-        message:
-          "Rekomendasi Pembina Sektoral berhasil disimpan dan diteruskan ke Operator OPD.",
+        readinessPct: finalPct,
+        readinessScore: finalScore,
+        message: `Penilaian skor (${totalObtained}/${totalMax} → ${finalPct}%) dan arahan pembinaan berhasil disimpan.`,
       });
     }
 
@@ -410,7 +514,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Terjadi kesalahan pada peladen saat memproses asesmen. Pastikan tabel basis data telah diperbarui (npx prisma db push).",
+          "Terjadi kesalahan pada peladen saat memproses kuesioner assessment.",
       },
       { status: 500 }
     );

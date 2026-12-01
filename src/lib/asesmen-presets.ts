@@ -9,7 +9,7 @@ export type AssessmentQuestionType =
 
 export interface QuestionChoiceOption {
   label: string;
-  score: number;
+  suggestedScore: number;
 }
 
 export interface PresetQuestionItem {
@@ -40,30 +40,52 @@ export interface ReadinessCategoryInfo {
   arahanPembinaan: string;
 }
 
-// Bagian E: Skala Penilaian Resmi (0–3) dari Instrumen_Assessment_Kesiapan_OPD_Statistik_Sektoral_Berau.docx
+export interface RespondentIdentityData {
+  unitKerja: string;
+  namaResponden: string;
+  jabatan: string;
+  kontakEmail: string;
+  tanggalPengisian: string;
+  catatanUmum: string;
+}
+
+export const OFFICIAL_KUESIONER_PDF_URL =
+  "/uploads/materi/Kuesioner_Assessment_Kesiapan_OPD_Statistik_Sektoral_SIGAP_BERAU.pdf";
+
+export const SEVEN_ASPECT_SECTIONS = [
+  "I. KELEMBAGAAN DAN TATA KELOLA STATISTIK",
+  "II. SUMBER DAYA MANUSIA DAN KOMPETENSI",
+  "III. PERENCANAAN DAN PELAKSANAAN KEGIATAN STATISTIK",
+  "IV. STANDAR DATA DAN METADATA STATISTIK",
+  "V. KUALITAS DATA DAN PENGOLAHAN DATA",
+  "VI. INTEGRASI, KOORDINASI, DAN PEMANFAATAN DATA",
+  "VII. DISEMINASI DAN PUBLIKASI STATISTIK",
+] as const;
+
+// Bagian E: Skala Penilaian Resmi (0–3) diisi oleh Petugas Penilai BPS
 export const SCALE_0_3_DEFINITIONS: Record<
   number,
   { score: number; title: string; desc: string }
 > = {
   0: {
     score: 0,
-    title: "Skor 0 — Belum Tersedia",
-    desc: "Belum mengetahui / belum memahami atau belum memiliki mekanisme.",
+    title: "Skor 0 — Belum mengetahui/belum tersedia",
+    desc: "Belum memahami atau belum memiliki mekanisme.",
   },
   1: {
     score: 1,
-    title: "Skor 1 — Mengetahui (Belum Diterapkan)",
-    desc: "Memahami secara umum / ditunjuk informal, tetapi belum diterapkan.",
+    title: "Skor 1 — Mengetahui, tetapi belum melaksanakan",
+    desc: "Memahami secara umum, tetapi belum diterapkan.",
   },
   2: {
     score: 2,
-    title: "Skor 2 — Sebagian Diterapkan",
-    desc: "Sudah melaksanakan sebagian, tetapi belum konsisten atau belum lengkap.",
+    title: "Skor 2 — Sudah melaksanakan sebagian",
+    desc: "Penerapan ada, tetapi belum konsisten atau belum lengkap.",
   },
   3: {
     score: 3,
-    title: "Skor 3 — Konsisten & Terdokumentasi",
-    desc: "Dilaksanakan konsisten dan memiliki bukti dukung / mekanisme yang berjalan.",
+    title: "Skor 3 — Dilaksanakan konsisten dan terdokumentasi",
+    desc: "Memiliki bukti dan mekanisme yang berjalan.",
   },
 };
 
@@ -160,13 +182,12 @@ export const ARAH_PEMBINAAN_RECOMMENDATIONS: Array<{
   },
 ];
 
-// 30 Pertanyaan Resmi dari Instrumen_Assessment_Kesiapan_OPD_Statistik_Sektoral_Berau.docx
-// Lengkap dengan Pilihan jawaban/pengisian persis sesuai kolom pada dokumen
+// 30 Pertanyaan Resmi sesuai Kuesioner_Assessment_Kesiapan_OPD_Statistik_Sektoral_SIGAP_BERAU.pdf
 export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
-  // I. Kelembagaan dan Tata Kelola Statistik
+  // I. KELEMBAGAAN DAN TATA KELOLA STATISTIK
   {
     order: 1,
-    domainCode: "I. Kelembagaan dan Tata Kelola",
+    domainCode: "I. KELEMBAGAAN DAN TATA KELOLA STATISTIK",
     indicatorRef: "Aspek I.1",
     questionText:
       "Apakah OPD telah menetapkan unit kerja atau pejabat yang bertanggung jawab dalam penyelenggaraan Statistik Sektoral?",
@@ -174,14 +195,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum ada", score: 0 },
-      { label: "Ditunjuk informal", score: 2 },
-      { label: "Ditetapkan formal", score: 3 },
+      { label: "Belum ada", suggestedScore: 0 },
+      { label: "Ditunjuk informal", suggestedScore: 2 },
+      { label: "Ditetapkan formal", suggestedScore: 3 },
     ],
   },
   {
     order: 2,
-    domainCode: "I. Kelembagaan dan Tata Kelola",
+    domainCode: "I. KELEMBAGAAN DAN TATA KELOLA STATISTIK",
     indicatorRef: "Aspek I.2",
     questionText:
       "Apakah tersedia pembagian tugas antara bidang teknis, pengelola data, dan operator statistik?",
@@ -189,14 +210,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum ada", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Jelas dan terdokumentasi", score: 3 },
+      { label: "Belum ada", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Jelas dan terdokumentasi", suggestedScore: 3 },
     ],
   },
   {
     order: 3,
-    domainCode: "I. Kelembagaan dan Tata Kelola",
+    domainCode: "I. KELEMBAGAAN DAN TATA KELOLA STATISTIK",
     indicatorRef: "Aspek I.3",
     questionText:
       "Apakah OPD memiliki SOP/pedoman pengumpulan, pengolahan, pemeriksaan, dan penyebarluasan data?",
@@ -204,14 +225,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum ada", score: 0 },
-      { label: "Sedang disusun", score: 2 },
-      { label: "Tersedia dan diterapkan", score: 3 },
+      { label: "Belum ada", suggestedScore: 0 },
+      { label: "Sedang disusun", suggestedScore: 2 },
+      { label: "Tersedia dan diterapkan", suggestedScore: 3 },
     ],
   },
   {
     order: 4,
-    domainCode: "I. Kelembagaan dan Tata Kelola",
+    domainCode: "I. KELEMBAGAAN DAN TATA KELOLA STATISTIK",
     indicatorRef: "Aspek I.4",
     questionText:
       "Apakah kegiatan statistik telah dimasukkan ke dalam perencanaan dan program kerja OPD?",
@@ -219,83 +240,83 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Sudah terintegrasi", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Sudah terintegrasi", suggestedScore: 3 },
     ],
   },
 
-  // II. Sumber Daya Manusia dan Kompetensi
+  // II. SUMBER DAYA MANUSIA DAN KOMPETENSI
   {
     order: 5,
-    domainCode: "II. SDM dan Kompetensi",
-    indicatorRef: "Aspek II.5 (Kapasitas)",
+    domainCode: "II. SUMBER DAYA MANUSIA DAN KOMPETENSI",
+    indicatorRef: "Aspek II.5 (Tidak diberi skor)",
     questionText:
-      "Berapa jumlah pegawai yang secara aktif menangani kegiatan statistik dan pengelolaan data di OPD saudara?",
-    helpText: "Jumlah orang: ....",
+      "Berapa jumlah pegawai yang secara aktif menangani kegiatan statistik dan pengelolaan data di OPD Saudara?",
+    helpText: "Jumlah aktual (orang)",
     questionType: "NUMBER",
     weight: 0,
-    numberUnitLabel: "Jumlah orang",
+    numberUnitLabel: "orang",
   },
   {
     order: 6,
-    domainCode: "II. SDM dan Kompetensi",
-    indicatorRef: "Aspek II.6 (Kapasitas)",
+    domainCode: "II. SUMBER DAYA MANUSIA DAN KOMPETENSI",
+    indicatorRef: "Aspek II.6 (Tidak diberi skor)",
     questionText:
-      "Berapa pegawai yang memiliki latar belakang pendidikan statistik, matematika, atau bidang terkait di OPD saudara?",
-    helpText: "Jumlah orang: ....",
+      "Berapa pegawai yang memiliki latar belakang pendidikan statistik, matematika, atau bidang terkait di OPD Saudara?",
+    helpText: "Jumlah aktual (orang)",
     questionType: "NUMBER",
     weight: 0,
-    numberUnitLabel: "Jumlah orang",
+    numberUnitLabel: "orang",
   },
   {
     order: 7,
-    domainCode: "II. SDM dan Kompetensi",
-    indicatorRef: "Aspek II.7 (Kapasitas)",
+    domainCode: "II. SUMBER DAYA MANUSIA DAN KOMPETENSI",
+    indicatorRef: "Aspek II.7 (Tidak diberi skor)",
     questionText:
-      "Berapa pegawai yang memiliki kompetensi/sertifikat pelatihan statistik, pengolahan data, atau Statistik Sektoral di OPD saudara?",
-    helpText: "Jumlah orang: ....",
+      "Berapa pegawai yang memiliki kompetensi/sertifikat pelatihan statistik, pengolahan data, atau Statistik Sektoral di OPD Saudara?",
+    helpText: "Jumlah aktual (orang)",
     questionType: "NUMBER",
     weight: 0,
-    numberUnitLabel: "Jumlah orang",
+    numberUnitLabel: "orang",
   },
   {
     order: 8,
-    domainCode: "II. SDM dan Kompetensi",
+    domainCode: "II. SUMBER DAYA MANUSIA DAN KOMPETENSI",
     indicatorRef: "Aspek II.8",
     questionText:
-      "Apakah pegawai pengelola data mendapat pembinaan/pelatihan Statistik Sektoral dalam dua tahun terakhir di OPD saudara?",
+      "Apakah pegawai pengelola data mendapat pembinaan/pelatihan Statistik Sektoral dalam dua tahun terakhir?",
     helpText: "Belum pernah / 1 kali / 2–3 kali / >3 kali",
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum pernah", score: 0 },
-      { label: "1 kali", score: 1 },
-      { label: "2–3 kali", score: 2 },
-      { label: ">3 kali", score: 3 },
+      { label: "Belum pernah", suggestedScore: 0 },
+      { label: "1 kali", suggestedScore: 1 },
+      { label: "2–3 kali", suggestedScore: 2 },
+      { label: ">3 kali", suggestedScore: 3 },
     ],
   },
   {
     order: 9,
-    domainCode: "II. SDM dan Kompetensi",
+    domainCode: "II. SUMBER DAYA MANUSIA DAN KOMPETENSI",
     indicatorRef: "Aspek II.9",
     questionText:
-      "Bagaimana kemampuan pegawai mengolah data dengan Excel, aplikasi statistik, atau perangkat pengolahan data lain di OPD saudara?",
+      "Bagaimana kemampuan pegawai mengolah data dengan Excel, aplikasi statistik, atau perangkat pengolahan data lain?",
     helpText: "Belum mampu / Dasar / Menengah / Mahir",
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum mampu", score: 0 },
-      { label: "Dasar", score: 1 },
-      { label: "Menengah", score: 2 },
-      { label: "Mahir", score: 3 },
+      { label: "Belum mampu", suggestedScore: 0 },
+      { label: "Dasar", suggestedScore: 1 },
+      { label: "Menengah", suggestedScore: 2 },
+      { label: "Mahir", suggestedScore: 3 },
     ],
   },
 
-  // III. Perencanaan dan Pelaksanaan Kegiatan Statistik
+  // III. PERENCANAAN DAN PELAKSANAAN KEGIATAN STATISTIK
   {
     order: 10,
-    domainCode: "III. Perencanaan & Pelaksanaan",
+    domainCode: "III. PERENCANAAN DAN PELAKSANAAN KEGIATAN STATISTIK",
     indicatorRef: "Aspek III.10",
     questionText:
       "Apakah OPD telah mengidentifikasi kebutuhan data dan indikator untuk mendukung tugas dan fungsinya?",
@@ -303,25 +324,25 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Sudah", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Sudah", suggestedScore: 3 },
     ],
   },
   {
     order: 11,
-    domainCode: "III. Perencanaan & Pelaksanaan",
-    indicatorRef: "Aspek III.11 (Kapasitas)",
+    domainCode: "III. PERENCANAAN DAN PELAKSANAAN KEGIATAN STATISTIK",
+    indicatorRef: "Aspek III.11 (Tidak diberi skor)",
     questionText:
       "Berapa jumlah kegiatan pengumpulan atau kompilasi data yang dilaksanakan OPD dalam satu tahun?",
-    helpText: "Jumlah kegiatan: ....",
+    helpText: "Jumlah aktual (kegiatan)",
     questionType: "NUMBER",
     weight: 0,
-    numberUnitLabel: "Jumlah kegiatan",
+    numberUnitLabel: "kegiatan",
   },
   {
     order: 12,
-    domainCode: "III. Perencanaan & Pelaksanaan",
+    domainCode: "III. PERENCANAAN DAN PELAKSANAAN KEGIATAN STATISTIK",
     indicatorRef: "Aspek III.12",
     questionText:
       "Apakah sebelum kegiatan statistik OPD menyusun rancangan yang mencakup tujuan, sasaran, variabel, metode, dan jadwal?",
@@ -329,14 +350,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Sudah lengkap", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Sudah lengkap", suggestedScore: 3 },
     ],
   },
   {
     order: 13,
-    domainCode: "III. Perencanaan & Pelaksanaan",
+    domainCode: "III. PERENCANAAN DAN PELAKSANAAN KEGIATAN STATISTIK",
     indicatorRef: "Aspek III.13",
     questionText:
       "Apakah OPD memahami perbedaan data administrasi, kompilasi produk administrasi, dan kegiatan survei statistik?",
@@ -344,14 +365,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum memahami", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Memahami baik", score: 3 },
+      { label: "Belum memahami", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Memahami baik", suggestedScore: 3 },
     ],
   },
   {
     order: 14,
-    domainCode: "III. Perencanaan & Pelaksanaan",
+    domainCode: "III. PERENCANAAN DAN PELAKSANAAN KEGIATAN STATISTIK",
     indicatorRef: "Aspek III.14",
     questionText:
       "Apakah OPD berkonsultasi atau mengajukan rekomendasi kegiatan statistik kepada BPS sebelum melaksanakan kegiatan statistik sektoral yang memerlukannya?",
@@ -359,14 +380,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum pernah", score: 0 },
-      { label: "Belum rutin", score: 2 },
-      { label: "Sesuai kebutuhan", score: 3 },
+      { label: "Belum pernah", suggestedScore: 0 },
+      { label: "Belum rutin", suggestedScore: 2 },
+      { label: "Sesuai kebutuhan", suggestedScore: 3 },
     ],
   },
   {
     order: 15,
-    domainCode: "III. Perencanaan & Pelaksanaan",
+    domainCode: "III. PERENCANAAN DAN PELAKSANAAN KEGIATAN STATISTIK",
     indicatorRef: "Aspek III.15",
     questionText:
       "Apakah OPD berkoordinasi dengan BPS Kabupaten Berau dalam perencanaan atau pelaksanaan kegiatan Statistik Sektoral?",
@@ -374,16 +395,16 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Kadang-kadang", score: 2 },
-      { label: "Rutin", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Kadang-kadang", suggestedScore: 2 },
+      { label: "Rutin", suggestedScore: 3 },
     ],
   },
 
-  // IV. Standar Data dan Metadata Statistik
+  // IV. STANDAR DATA DAN METADATA STATISTIK
   {
     order: 16,
-    domainCode: "IV. Standar Data & Metadata",
+    domainCode: "IV. STANDAR DATA DAN METADATA STATISTIK",
     indicatorRef: "Aspek IV.16",
     questionText:
       "Apakah OPD memahami Standar Data Statistik, meliputi konsep, definisi, klasifikasi, ukuran, dan satuan?",
@@ -391,14 +412,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Sudah", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Sudah", suggestedScore: 3 },
     ],
   },
   {
     order: 17,
-    domainCode: "IV. Standar Data & Metadata",
+    domainCode: "IV. STANDAR DATA DAN METADATA STATISTIK",
     indicatorRef: "Aspek IV.17",
     questionText:
       "Apakah data dan indikator yang dihasilkan mengacu pada Standar Data Statistik yang berlaku?",
@@ -406,14 +427,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Sudah", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Sudah", suggestedScore: 3 },
     ],
   },
   {
     order: 18,
-    domainCode: "IV. Standar Data & Metadata",
+    domainCode: "IV. STANDAR DATA DAN METADATA STATISTIK",
     indicatorRef: "Aspek IV.18",
     questionText:
       "Apakah OPD telah menyusun metadata statistik untuk data atau indikator yang dihasilkan?",
@@ -421,14 +442,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Sudah", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Sudah", suggestedScore: 3 },
     ],
   },
   {
     order: 19,
-    domainCode: "IV. Standar Data & Metadata",
+    domainCode: "IV. STANDAR DATA DAN METADATA STATISTIK",
     indicatorRef: "Aspek IV.19",
     questionText:
       "Apakah metadata memuat konsep, definisi, sumber data, metode pengumpulan, periode, dan penanggung jawab data?",
@@ -436,14 +457,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum lengkap", score: 0 },
-      { label: "Sebagian lengkap", score: 2 },
-      { label: "Lengkap", score: 3 },
+      { label: "Belum lengkap", suggestedScore: 0 },
+      { label: "Sebagian lengkap", suggestedScore: 2 },
+      { label: "Lengkap", suggestedScore: 3 },
     ],
   },
   {
     order: 20,
-    domainCode: "IV. Standar Data & Metadata",
+    domainCode: "IV. STANDAR DATA DAN METADATA STATISTIK",
     indicatorRef: "Aspek IV.20",
     questionText:
       "Apakah metadata dimutakhirkan apabila terjadi perubahan definisi, metode, sumber, atau proses pengumpulan data?",
@@ -451,16 +472,16 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Tidak pernah", score: 0 },
-      { label: "Jika diperlukan", score: 2 },
-      { label: "Berkala", score: 3 },
+      { label: "Tidak pernah", suggestedScore: 0 },
+      { label: "Jika diperlukan", suggestedScore: 2 },
+      { label: "Berkala", suggestedScore: 3 },
     ],
   },
 
-  // V. Kualitas Data dan Pengolahan Data
+  // V. KUALITAS DATA DAN PENGOLAHAN DATA
   {
     order: 21,
-    domainCode: "V. Kualitas & Pengolahan Data",
+    domainCode: "V. KUALITAS DATA DAN PENGOLAHAN DATA",
     indicatorRef: "Aspek V.21",
     questionText:
       "Apakah tersedia mekanisme pemeriksaan dan validasi data sebelum dipublikasikan atau disampaikan kepada pengguna?",
@@ -468,14 +489,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum ada", score: 0 },
-      { label: "Belum terdokumentasi", score: 2 },
-      { label: "Ada dan terdokumentasi", score: 3 },
+      { label: "Belum ada", suggestedScore: 0 },
+      { label: "Belum terdokumentasi", suggestedScore: 2 },
+      { label: "Ada dan terdokumentasi", suggestedScore: 3 },
     ],
   },
   {
     order: 22,
-    domainCode: "V. Kualitas & Pengolahan Data",
+    domainCode: "V. KUALITAS DATA DAN PENGOLAHAN DATA",
     indicatorRef: "Aspek V.22",
     questionText:
       "Apakah OPD memeriksa kelengkapan, konsistensi, kewajaran, serta kesesuaian data dengan konsep dan definisinya?",
@@ -483,14 +504,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Tidak pernah", score: 0 },
-      { label: "Kadang-kadang", score: 2 },
-      { label: "Selalu", score: 3 },
+      { label: "Tidak pernah", suggestedScore: 0 },
+      { label: "Kadang-kadang", suggestedScore: 2 },
+      { label: "Selalu", suggestedScore: 3 },
     ],
   },
   {
     order: 23,
-    domainCode: "V. Kualitas & Pengolahan Data",
+    domainCode: "V. KUALITAS DATA DAN PENGOLAHAN DATA",
     indicatorRef: "Aspek V.23",
     questionText:
       "Apakah OPD mendokumentasikan sumber data, proses pengumpulan, pengolahan, dan hasil pemeriksaan?",
@@ -498,14 +519,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum ada", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Lengkap", score: 3 },
+      { label: "Belum ada", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Lengkap", suggestedScore: 3 },
     ],
   },
   {
     order: 24,
-    domainCode: "V. Kualitas & Pengolahan Data",
+    domainCode: "V. KUALITAS DATA DAN PENGOLAHAN DATA",
     indicatorRef: "Aspek V.24",
     questionText:
       "Apakah OPD mengevaluasi kualitas data dan menindaklanjuti kesalahan/ketidaksesuaian?",
@@ -513,16 +534,16 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Kadang-kadang", score: 2 },
-      { label: "Berkala", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Kadang-kadang", suggestedScore: 2 },
+      { label: "Berkala", suggestedScore: 3 },
     ],
   },
 
-  // VI. Integrasi, Koordinasi, dan Pemanfaatan Data
+  // VI. INTEGRASI, KOORDINASI, DAN PEMANFAATAN DATA
   {
     order: 25,
-    domainCode: "VI. Integrasi, Koordinasi & Pemanfaatan",
+    domainCode: "VI. INTEGRASI, KOORDINASI, DAN PEMANFAATAN DATA",
     indicatorRef: "Aspek VI.25",
     questionText:
       "Apakah OPD berkoordinasi dengan bidang lain atau OPD terkait untuk menghindari duplikasi dan perbedaan data?",
@@ -530,14 +551,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Kadang-kadang", score: 2 },
-      { label: "Rutin", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Kadang-kadang", suggestedScore: 2 },
+      { label: "Rutin", suggestedScore: 3 },
     ],
   },
   {
     order: 26,
-    domainCode: "VI. Integrasi, Koordinasi & Pemanfaatan",
+    domainCode: "VI. INTEGRASI, KOORDINASI, DAN PEMANFAATAN DATA",
     indicatorRef: "Aspek VI.26",
     questionText:
       "Apakah data OPD disampaikan atau diintegrasikan melalui portal data/mekanisme Satu Data Indonesia di Kabupaten Berau?",
@@ -545,14 +566,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Sudah", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Sudah", suggestedScore: 3 },
     ],
   },
   {
     order: 27,
-    domainCode: "VI. Integrasi, Koordinasi & Pemanfaatan",
+    domainCode: "VI. INTEGRASI, KOORDINASI, DAN PEMANFAATAN DATA",
     indicatorRef: "Aspek VI.27",
     questionText:
       "Apakah data statistik dimanfaatkan untuk perencanaan, penganggaran, monitoring, atau evaluasi program OPD?",
@@ -560,16 +581,16 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Rutin", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Rutin", suggestedScore: 3 },
     ],
   },
 
-  // VII. Diseminasi dan Publikasi Statistik
+  // VII. DISEMINASI DAN PUBLIKASI STATISTIK
   {
     order: 28,
-    domainCode: "VII. Diseminasi & Publikasi",
+    domainCode: "VII. DISEMINASI DAN PUBLIKASI STATISTIK",
     indicatorRef: "Aspek VII.28",
     questionText:
       "Apakah OPD memiliki media penyebarluasan data, seperti website, portal data, publikasi, atau laporan statistik?",
@@ -577,14 +598,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum ada", score: 0 },
-      { label: "Ada tetapi belum aktif", score: 2 },
-      { label: "Ada dan aktif", score: 3 },
+      { label: "Belum ada", suggestedScore: 0 },
+      { label: "Ada tetapi belum aktif", suggestedScore: 2 },
+      { label: "Ada dan aktif", suggestedScore: 3 },
     ],
   },
   {
     order: 29,
-    domainCode: "VII. Diseminasi & Publikasi",
+    domainCode: "VII. DISEMINASI DAN PUBLIKASI STATISTIK",
     indicatorRef: "Aspek VII.29",
     questionText:
       "Apakah data yang disajikan dilengkapi periode data, sumber data, definisi indikator, dan keterangan lainnya?",
@@ -592,14 +613,14 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Sebagian", score: 2 },
-      { label: "Sudah", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Sebagian", suggestedScore: 2 },
+      { label: "Sudah", suggestedScore: 3 },
     ],
   },
   {
     order: 30,
-    domainCode: "VII. Diseminasi & Publikasi",
+    domainCode: "VII. DISEMINASI DAN PUBLIKASI STATISTIK",
     indicatorRef: "Aspek VII.30",
     questionText:
       "Apakah OPD memutakhirkan data yang dipublikasikan secara berkala dan memastikan data yang disajikan merupakan data terbaru?",
@@ -607,24 +628,26 @@ export const OFFICIAL_30_INSTRUMEN_QUESTIONS: PresetQuestionItem[] = [
     questionType: "SCALE_0_3",
     weight: 1,
     choices: [
-      { label: "Belum", score: 0 },
-      { label: "Tidak rutin", score: 2 },
-      { label: "Rutin", score: 3 },
+      { label: "Belum", suggestedScore: 0 },
+      { label: "Tidak rutin", suggestedScore: 2 },
+      { label: "Rutin", suggestedScore: 3 },
     ],
   },
 ];
 
-// Helper untuk mendapatkan daftar pilihan jawaban sesuai kolom "Pilihan jawaban/pengisian" pada dokumen
+// Helper: Dapatkan daftar pilihan jawaban sesuai PDF Kuesioner SIGAP BERAU
 export function getChoicesForQuestion(question: {
   order?: number;
   indicatorRef?: string | null;
   questionText?: string;
   helpText?: string | null;
 }): QuestionChoiceOption[] {
-  // 1. Cari kecocokan dengan 30 pertanyaan resmi berdasarkan indicatorRef, teks pertanyaan, atau nomor urut
   const foundOfficial = OFFICIAL_30_INSTRUMEN_QUESTIONS.find(
     (item) =>
-      (question.indicatorRef && item.indicatorRef === question.indicatorRef) ||
+      (question.indicatorRef &&
+        item.indicatorRef.split(" ")[1] ===
+          question.indicatorRef.split(" ")[1] &&
+        question.indicatorRef.startsWith("Aspek")) ||
       (question.questionText &&
         item.questionText.toLowerCase() ===
           question.questionText.trim().toLowerCase()) ||
@@ -637,7 +660,6 @@ export function getChoicesForQuestion(question: {
     return foundOfficial.choices;
   }
 
-  // 2. Jika helpText ditulis dengan pemisah garis miring "/" (misal: "Belum ada / Ditunjuk informal / Ditetapkan formal")
   const rawHelp = (question.helpText || "").trim();
   if (rawHelp.includes("/") && !rawHelp.includes("http")) {
     const cleaned = rawHelp.replace(/^pilihan[^:]*:\s*/i, "").split(".")[0];
@@ -648,27 +670,25 @@ export function getChoicesForQuestion(question: {
 
     if (parts.length === 3) {
       return [
-        { label: parts[0], score: 0 },
-        { label: parts[1], score: 2 },
-        { label: parts[2], score: 3 },
+        { label: parts[0], suggestedScore: 0 },
+        { label: parts[1], suggestedScore: 2 },
+        { label: parts[2], suggestedScore: 3 },
       ];
     }
     if (parts.length === 4) {
       return [
-        { label: parts[0], score: 0 },
-        { label: parts[1], score: 1 },
-        { label: parts[2], score: 2 },
-        { label: parts[3], score: 3 },
+        { label: parts[0], suggestedScore: 0 },
+        { label: parts[1], suggestedScore: 1 },
+        { label: parts[2], suggestedScore: 2 },
+        { label: parts[3], suggestedScore: 3 },
       ];
     }
   }
 
-  // 3. Fallback default jika pertanyaan kustom tidak menyebutkan pilihan
   return [
-    { label: "Belum ada / Belum", score: 0 },
-    { label: "Mengetahui / Belum diterapkan", score: 1 },
-    { label: "Sebagian", score: 2 },
-    { label: "Sudah lengkap & terdokumentasi", score: 3 },
+    { label: "Belum ada", suggestedScore: 0 },
+    { label: "Sebagian", suggestedScore: 2 },
+    { label: "Sudah lengkap", suggestedScore: 3 },
   ];
 }
 
@@ -680,10 +700,12 @@ export function getNumberUnitLabelForQuestion(question: {
 }): string {
   const foundOfficial = OFFICIAL_30_INSTRUMEN_QUESTIONS.find(
     (item) =>
-      (question.indicatorRef && item.indicatorRef === question.indicatorRef) ||
       (question.questionText &&
         item.questionText.toLowerCase() ===
-          question.questionText.trim().toLowerCase())
+          question.questionText.trim().toLowerCase()) ||
+      (question.order &&
+        item.order === question.order &&
+        question.indicatorRef?.startsWith("Aspek"))
   );
   if (foundOfficial?.numberUnitLabel) {
     return foundOfficial.numberUnitLabel;
@@ -692,46 +714,130 @@ export function getNumberUnitLabelForQuestion(question: {
     (question.questionText || "").toLowerCase().includes("kegiatan") ||
     (question.helpText || "").toLowerCase().includes("kegiatan")
   ) {
-    return "Jumlah kegiatan";
+    return "kegiatan";
   }
-  return "Jumlah orang";
+  return "orang";
 }
 
-export function getChoiceLabelByScore(
+export function getSuggestedScoreForChoice(
   question: {
     order?: number;
     indicatorRef?: string | null;
     questionText?: string;
     helpText?: string | null;
   },
-  score: number | null | undefined
-): string {
-  if (score === null || score === undefined) return "-";
+  selectedLabel?: string | null
+): number | null {
+  if (!selectedLabel) return null;
   const choices = getChoicesForQuestion(question);
-  const exact = choices.find((c) => c.score === score);
-  if (exact) return exact.label;
-  // Jika skor 1 pada pertanyaan 3 pilihan (0, 2, 3), tampilkan pilihan terdekat
-  if (score === 1 && choices.length === 3) {
-    return `${choices[1].label} (Skor 1)`;
+  const found = choices.find(
+    (c) => c.label.toLowerCase() === selectedLabel.trim().toLowerCase()
+  );
+  return found ? found.suggestedScore : null;
+}
+
+export function getChoiceLabelFromAnswer(
+  question: {
+    order?: number;
+    indicatorRef?: string | null;
+    questionText?: string;
+    helpText?: string | null;
+  },
+  answer?: {
+    yesNoValue?: string | null;
+    scaleValue?: number | null;
+  } | null
+): string | null {
+  if (!answer) return null;
+  if (answer.yesNoValue && answer.yesNoValue.trim()) {
+    return answer.yesNoValue.trim();
   }
-  return SCALE_0_3_DEFINITIONS[score]?.title || `Skor ${score}`;
+  if (answer.scaleValue !== null && answer.scaleValue !== undefined) {
+    const choices = getChoicesForQuestion(question);
+    const exact = choices.find((c) => c.suggestedScore === answer.scaleValue);
+    if (exact) return exact.label;
+    if (answer.scaleValue === 1 && choices.length === 3) {
+      return choices[1].label;
+    }
+  }
+  return null;
+}
+
+// Helper encode/decode Bagian B (Identitas OPD dan Responden) di dalam summaryNotes
+const IDENTITY_META_MARKER = "__SIGAP_ID_B__:";
+
+export function encodeSummaryWithIdentity(
+  identity: RespondentIdentityData
+): string {
+  const payload = {
+    unitKerja: identity.unitKerja.trim(),
+    namaResponden: identity.namaResponden.trim(),
+    jabatan: identity.jabatan.trim(),
+    kontakEmail: identity.kontakEmail.trim(),
+    tanggalPengisian: identity.tanggalPengisian.trim(),
+  };
+  const noteText = identity.catatanUmum.trim();
+  const hasAnyId = Object.values(payload).some(Boolean);
+  if (!hasAnyId) return noteText;
+  return `${IDENTITY_META_MARKER}${JSON.stringify(payload)}${
+    noteText ? `\n${noteText}` : ""
+  }`;
+}
+
+export function parseIdentityFromSummary(
+  rawSummary?: string | null
+): RespondentIdentityData {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const empty: RespondentIdentityData = {
+    unitKerja: "",
+    namaResponden: "",
+    jabatan: "",
+    kontakEmail: "",
+    tanggalPengisian: todayStr,
+    catatanUmum: "",
+  };
+
+  if (!rawSummary) return empty;
+  if (rawSummary.startsWith(IDENTITY_META_MARKER)) {
+    const firstNewline = rawSummary.indexOf("\n");
+    const jsonPart =
+      firstNewline === -1
+        ? rawSummary.slice(IDENTITY_META_MARKER.length)
+        : rawSummary.slice(IDENTITY_META_MARKER.length, firstNewline);
+    const restText =
+      firstNewline === -1 ? "" : rawSummary.slice(firstNewline + 1).trim();
+    try {
+      const parsed = JSON.parse(jsonPart) as Partial<RespondentIdentityData>;
+      return {
+        unitKerja: parsed.unitKerja || "",
+        namaResponden: parsed.namaResponden || "",
+        jabatan: parsed.jabatan || "",
+        kontakEmail: parsed.kontakEmail || "",
+        tanggalPengisian: parsed.tanggalPengisian || todayStr,
+        catatanUmum: restText,
+      };
+    } catch {
+      return { ...empty, catatanUmum: rawSummary };
+    }
+  }
+  return { ...empty, catatanUmum: rawSummary };
 }
 
 export const ASSESSMENT_PRESET_TEMPLATES: AssessmentPresetTemplate[] = [
   {
-    id: "preset-instrumen-berau-30",
-    name: "Instrumen Assessment Pemahaman dan Kesiapan OPD dalam Penyelenggaraan Statistik Sektoral (BPS Kab. Berau 2026)",
-    category: "Instrumen Kesiapan OPD (7 Aspek)",
+    id: "preset-kuesioner-sigap-berau-30",
+    name: "Kuesioner Assessment Pemahaman dan Kesiapan OPD dalam Penyelenggaraan Statistik Sektoral (BPS Kab. Berau 2026)",
+    category: "Kuesioner Kesiapan OPD (7 Aspek)",
     description:
-      "Instrumen resmi BPS Kabupaten Berau Tahun 2026 mencakup 7 Aspek dan 30 Pertanyaan (Kelembagaan, SDM & Kompetensi, Perencanaan Kegiatan, Standar Data & Metadata, Kualitas & Pengolahan Data, Integrasi & Pemanfaatan, serta Diseminasi Statistik) dengan pilihan jawaban sesuai dokumen.",
+      "Instrumen ini digunakan untuk memetakan kondisi aktual OPD, mengenali kebutuhan pembinaan, dan menyusun tindak lanjut peningkatan kualitas Statistik Sektoral (7 Aspek · 30 Pertanyaan · Skor 0–3 diisi petugas penilai BPS).",
     questions: OFFICIAL_30_INSTRUMEN_QUESTIONS,
   },
   {
     id: "preset-aspek-1-2-3",
-    name: "Assessment Kesiapan: Aspek I (Kelembagaan), Aspek II (SDM) & Aspek III (Perencanaan Kegiatan)",
+    name: "Kuesioner Assessment: Aspek I (Kelembagaan), II (SDM & Kompetensi) & III (Perencanaan Kegiatan)",
     category: "Kelembagaan, SDM & Perencanaan",
     description:
-      "Bagian I–III Instrumen Kesiapan OPD BPS Kabupaten Berau (Pertanyaan No. 1 s.d. 15): Menilai tata kelola, kapasitas jumlah SDM statistik, identifikasi kebutuhan data, dan koordinasi rekomendasi Romantik BPS.",
+      "Bagian I–III Kuesioner Assessment Kesiapan OPD BPS Kabupaten Berau (Nomor 1 s.d. 15): Kelembagaan, kapasitas jumlah SDM statistik, perencanaan kegiatan, dan rekomendasi Romantik BPS.",
     questions: OFFICIAL_30_INSTRUMEN_QUESTIONS.slice(0, 15).map((q, idx) => ({
       ...q,
       order: idx + 1,
@@ -739,10 +845,10 @@ export const ASSESSMENT_PRESET_TEMPLATES: AssessmentPresetTemplate[] = [
   },
   {
     id: "preset-aspek-4-5-6-7",
-    name: "Assessment Kesiapan: Aspek IV (Standar Data & Metadata), Aspek V (Kualitas), Aspek VI (Integrasi) & Aspek VII (Diseminasi)",
+    name: "Kuesioner Assessment: Aspek IV (Standar Data & Metadata), V (Kualitas), VI (Integrasi) & VII (Diseminasi)",
     category: "Metadata, Kualitas & Diseminasi",
     description:
-      "Bagian IV–VII Instrumen Kesiapan OPD BPS Kabupaten Berau (Pertanyaan No. 16 s.d. 30): Menilai penerapan Standar Data, Metadata, validasi kualitas data, integrasi Satu Data Berau, dan publikasi statistik.",
+      "Bagian IV–VII Kuesioner Assessment Kesiapan OPD BPS Kabupaten Berau (Nomor 16 s.d. 30): Standar Data Statistik, metadata, validasi kualitas data, Satu Data Indonesia, dan publikasi statistik.",
     questions: OFFICIAL_30_INSTRUMEN_QUESTIONS.slice(15, 30).map((q, idx) => ({
       ...q,
       order: idx + 1,
@@ -775,11 +881,19 @@ export async function ensureDefaultAssessmentsSeeded() {
     const existingMain = existingAssessments.find(
       (a) =>
         a.title.includes("Pemahaman dan Kesiapan OPD") ||
-        a.title.includes("Instrumen Assessment")
+        a.title.includes("Instrumen Assessment") ||
+        a.title.includes("Kuesioner Assessment")
     );
 
     if (existingMain) {
-      // Sinkronkan helpText pada pertanyaan yang sudah ada di DB agar menampilkan Pilihan jawaban/pengisian sesuai dokumen
+      await prisma.assessment.update({
+        where: { id: existingMain.id },
+        data: {
+          title: mainPreset.name,
+          category: mainPreset.category,
+          description: mainPreset.description,
+        },
+      });
       for (const presetQ of mainPreset.questions) {
         await prisma.assessmentQuestion.updateMany({
           where: {
@@ -827,20 +941,34 @@ export async function ensureDefaultAssessmentsSeeded() {
     if (opds.length >= 2 && createdMain.questions.length > 0) {
       const sampleConfigs = [
         {
-          opd: opds[0], // Dinkes Berau
+          opd: opds[0], // Dinkes Berau — Sudah dinilai petugas penilai BPS
           status: "DIREVIU",
-          baseScore: 3,
-          summaryNotes:
-            "SK Tim Statistik Sektoral dan SOP Pengelolaan Data Kesehatan telah ditetapkan. Memiliki 4 pengelola data aktif dan 3 kegiatan kompilasi data rutin.",
+          isScored: true,
+          identity: {
+            unitKerja: "Subbagian Perencanaan, Data dan Informasi Kesehatan",
+            namaResponden: "Rizky Pratama, S.KM.",
+            jabatan: "Pengelola Data Statistik Sektoral",
+            kontakEmail: "operator.dinkes@beraukab.go.id",
+            tanggalPengisian: "2026-11-18",
+            catatanUmum:
+              "SK Tim Statistik Sektoral dan SOP Pengelolaan Data Kesehatan telah ditetapkan. Memiliki 4 pengelola data aktif dan 3 kegiatan kompilasi data rutin.",
+          },
           pembinaFeedback:
-            "Kategori Kesiapan: SIAP (86%). Arahan Pembinaan: Penguatan keberlanjutan, kualitas, integrasi, dan pemanfaatan data serta pemutakhiran metadata berkala di INDAH BPS.",
+            "Kategori Kesiapan: SIAP (87%). Arahan Pembinaan: Penguatan keberlanjutan, kualitas, integrasi, dan pemanfaatan data serta pemutakhiran metadata berkala di INDAH BPS.",
         },
         {
-          opd: opds[1], // Diskominfo Berau
+          opd: opds[1], // Diskominfo Berau — Sudah dikirim OPD, menunggu skor petugas penilai BPS
           status: "DIKIRIM",
-          baseScore: 2,
-          summaryNotes:
-            "Sebagai Walidata Daerah, integrasi Portal Satu Data Berau telah berjalan baik, namun masih memerlukan bimbingan teknis penyusunan SOP validasi data lintas bidang.",
+          isScored: false,
+          identity: {
+            unitKerja: "Bidang Statistik dan Persandian (Walidata Daerah)",
+            namaResponden: "Siti Rahmawati, S.Kom.",
+            jabatan: "Pranata Komputer Ahli Pertama",
+            kontakEmail: "operator.diskominfo@beraukab.go.id",
+            tanggalPengisian: "2026-11-24",
+            catatanUmum:
+              "Portal Satu Data Berau telah aktif beroperasi. Memerlukan pendampingan penyusunan pedoman validasi data antar bidang.",
+          },
           pembinaFeedback: null,
         },
       ];
@@ -862,35 +990,40 @@ export async function ensureDefaultAssessmentsSeeded() {
               questionId: q.id,
               scaleValue: actualCount,
               yesNoValue: null,
-              textAnswer: `Data kapasitas aktual pada ${cfg.opd.shortName}: ${actualCount}.`,
+              textAnswer: `Data kapasitas aktual ${cfg.opd.shortName}`,
             };
           }
 
           const choices = getChoicesForQuestion(q);
           const chosen =
-            cfg.baseScore === 3 && idx % 3 !== 0
+            cfg.isScored && idx % 3 !== 0
               ? choices[choices.length - 1]
               : choices[Math.max(0, choices.length - 2)];
 
-          totalObtainedScore += chosen.score;
-          maxPossibleScore += 3;
+          if (cfg.isScored) {
+            totalObtainedScore += chosen.suggestedScore;
+            maxPossibleScore += 3;
+          }
 
           return {
             questionId: q.id,
-            scaleValue: chosen.score,
-            yesNoValue: null,
-            textAnswer: `${chosen.label} — pada ${cfg.opd.shortName}.`,
+            scaleValue: cfg.isScored ? chosen.suggestedScore : null,
+            yesNoValue: chosen.label,
+            textAnswer:
+              chosen.suggestedScore === 3
+                ? `SK/SOP/Dokumen pendukung tersedia di ${cfg.opd.shortName}`
+                : `Dalam tahap penyempurnaan dokumentasi di ${cfg.opd.shortName}`,
           };
         });
 
         const readinessPct =
-          maxPossibleScore > 0
+          cfg.isScored && maxPossibleScore > 0
             ? Math.round((totalObtainedScore / maxPossibleScore) * 100)
-            : 0;
+            : null;
         const readinessScore =
-          maxPossibleScore > 0
+          cfg.isScored && maxPossibleScore > 0
             ? Number(((totalObtainedScore / maxPossibleScore) * 3).toFixed(2))
-            : 0;
+            : null;
 
         await prisma.assessmentResponse.upsert({
           where: {
@@ -907,7 +1040,7 @@ export async function ensureDefaultAssessmentsSeeded() {
             status: cfg.status,
             readinessScore,
             readinessPct,
-            summaryNotes: cfg.summaryNotes,
+            summaryNotes: encodeSummaryWithIdentity(cfg.identity),
             pembinaFeedback: cfg.pembinaFeedback,
             reviewedById: cfg.status === "DIREVIU" ? pembinaUser?.id : null,
             submittedAt: cfg.status !== "DRAF" ? new Date() : null,

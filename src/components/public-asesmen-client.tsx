@@ -7,15 +7,14 @@ import {
   ClipboardList,
   Clock,
   Globe,
-  Building2,
   CheckCircle2,
   AlertCircle,
   Send,
   X,
   ArrowLeft,
-  Award,
   Search,
   BookOpen,
+  FileDown,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -26,20 +25,18 @@ import {
 } from "@/components/asesmen-client";
 import {
   ARAH_PEMBINAAN_RECOMMENDATIONS,
-  getChoicesForQuestion,
-  getNumberUnitLabelForQuestion,
-  getReadinessCategory,
+  encodeSummaryWithIdentity,
+  getChoiceLabelFromAnswer,
+  OFFICIAL_KUESIONER_PDF_URL,
+  parseIdentityFromSummary,
   READINESS_CATEGORIES,
+  RespondentIdentityData,
   SCALE_0_3_DEFINITIONS,
 } from "@/lib/asesmen-presets";
-
-const SCALE_1_5_LABELS: Record<number, { title: string; desc: string }> = {
-  1: { title: "Level 1 — Rintisan", desc: "Belum ada pedoman / baru inisiatif" },
-  2: { title: "Level 2 — Terkelola", desc: "Ada draf / bukti pelaksanaan awal" },
-  3: { title: "Level 3 — Terdefinisi", desc: "Sesuai SOP / Juknis & baku" },
-  4: { title: "Level 4 — Terpadu", desc: "Terintegrasi & direviu berkala" },
-  5: { title: "Level 5 — Optimum", desc: "Pemutakhiran berkelanjutan" },
-};
+import {
+  AnswerDraftMap,
+  AssessmentKuesionerForm,
+} from "@/components/assessment-kuesioner-form";
 
 export function PublicAsesmenClient({
   opds,
@@ -61,70 +58,58 @@ export function PublicAsesmenClient({
       return null;
     });
 
-  // Identity fields from Section B (IDENTITAS OPD) of Instrumen_Assessment_Kesiapan_OPD_Statistik_Sektoral_Berau.docx
+  // Bagian B: Identitas OPD dan Responden
   const [selectedOpdId, setSelectedOpdId] = React.useState<string>(
     opds[0]?.id || ""
   );
-  const [unitAddress, setUnitAddress] = React.useState("");
-  const [respondentName, setRespondentName] = React.useState("");
-  const [respondentNip, setRespondentNip] = React.useState("");
-  const [contactEmail, setContactEmail] = React.useState("");
+  const [identityState, setIdentityState] =
+    React.useState<RespondentIdentityData>({
+      unitKerja: "",
+      namaResponden: "",
+      jabatan: "",
+      kontakEmail: "",
+      tanggalPengisian: new Date().toISOString().slice(0, 10),
+      catatanUmum: "",
+    });
 
-  const [answerState, setAnswerState] = React.useState<
-    Record<
-      string,
-      {
-        scaleValue: number | null;
-        yesNoValue: string | null;
-        textAnswer: string;
-      }
-    >
-  >({});
-  const [summaryNotes, setSummaryNotes] = React.useState("");
+  const [answerState, setAnswerState] = React.useState<AnswerDraftMap>({});
   const [submitting, setSubmitting] = React.useState(false);
   const [fillError, setFillError] = React.useState<string | null>(null);
-  const [fillSuccess, setFillSuccess] = React.useState<{
-    message: string;
-    score?: number;
-    pct?: number;
-  } | null>(null);
+  const [fillSuccess, setFillSuccess] = React.useState<string | null>(null);
 
   const initQuestionsForAssessment = React.useCallback(
     (assessment: SerializedAssessment, opdIdToLoad: string) => {
       const existingResp = assessment.responses.find(
         (r) => r.opdId === opdIdToLoad
       );
-      const initialMap: Record<
-        string,
-        {
-          scaleValue: number | null;
-          yesNoValue: string | null;
-          textAnswer: string;
-        }
-      > = {};
+      const initialMap: AnswerDraftMap = {};
 
       for (const q of assessment.questions) {
         const prevAns = existingResp?.answers.find(
           (a) => a.questionId === q.id
         );
-        const defaultScale =
-          q.questionType === "SCALE_0_3"
-            ? 2
-            : q.questionType === "NUMBER"
-            ? 0
-            : q.questionType === "SCALE_1_5"
-            ? 3
-            : null;
-
+        const chosenLabel = getChoiceLabelFromAnswer(q, prevAns);
         initialMap[q.id] = {
-          scaleValue: prevAns?.scaleValue ?? defaultScale,
-          yesNoValue:
-            prevAns?.yesNoValue ?? (q.questionType === "YES_NO" ? "YA" : null),
+          scaleValue:
+            q.questionType === "NUMBER"
+              ? prevAns?.scaleValue ?? 0
+              : prevAns?.scaleValue ?? null,
+          yesNoValue: chosenLabel,
           textAnswer: prevAns?.textAnswer || "",
         };
       }
       setAnswerState(initialMap);
-      setSummaryNotes(existingResp?.summaryNotes || "");
+
+      const parsed = parseIdentityFromSummary(existingResp?.summaryNotes);
+      setIdentityState({
+        unitKerja: parsed.unitKerja || "",
+        namaResponden: parsed.namaResponden || "",
+        jabatan: parsed.jabatan || "",
+        kontakEmail: parsed.kontakEmail || "",
+        tanggalPengisian:
+          parsed.tanggalPengisian || new Date().toISOString().slice(0, 10),
+        catatanUmum: parsed.catatanUmum || "",
+      });
     },
     []
   );
@@ -153,12 +138,14 @@ export function PublicAsesmenClient({
     if (!fillingAssessment) return;
 
     if (!selectedOpdId) {
-      setFillError("Silakan pilih Nama OPD Anda.");
+      setFillError("Silakan pilih Nama OPD Anda pada Bagian B.");
       return;
     }
 
-    if (!respondentName.trim()) {
-      setFillError("Silakan isi Nama Responden dan Jabatan (Bagian B Identitas OPD).");
+    if (!identityState.namaResponden.trim()) {
+      setFillError(
+        "Silakan isi Nama Responden pada Bagian B (Identitas OPD dan Responden)."
+      );
       return;
     }
 
@@ -177,17 +164,6 @@ export function PublicAsesmenClient({
         };
       });
 
-      const identityPrefix = [
-        unitAddress.trim() ? `Unit/Alamat: ${unitAddress.trim()}` : null,
-        contactEmail.trim() ? `Kontak: ${contactEmail.trim()}` : null,
-      ]
-        .filter(Boolean)
-        .join(" | ");
-
-      const combinedNotes = [identityPrefix, summaryNotes.trim()]
-        .filter(Boolean)
-        .join(" — ");
-
       const res = await fetch("/api/asesmen", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -196,28 +172,25 @@ export function PublicAsesmenClient({
           assessmentId: fillingAssessment.id,
           opdId: selectedOpdId,
           submitMode: "DIKIRIM",
-          respondentName: respondentName.trim(),
-          respondentNip: respondentNip.trim(),
-          summaryNotes: combinedNotes,
+          summaryNotes: encodeSummaryWithIdentity(identityState),
           answers: answersPayload,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        setFillError(data.error || "Gagal mengirim jawaban assessment.");
+        setFillError(data.error || "Gagal mengirim jawaban kuesioner.");
         setSubmitting(false);
         return;
       }
 
-      setFillSuccess({
-        message: data.message,
-        score: data.readinessScore,
-        pct: data.readinessPct,
-      });
+      setFillSuccess(
+        data.message ||
+          "Jawaban kuesioner berhasil dikirim ke Tim Pembina BPS Kabupaten Berau."
+      );
       router.refresh();
     } catch {
-      setFillError("Terjadi gangguan jaringan saat mengirim assessment.");
+      setFillError("Terjadi gangguan jaringan saat mengirim kuesioner.");
     } finally {
       setSubmitting(false);
     }
@@ -252,7 +225,7 @@ export function PublicAsesmenClient({
                   SIGAP <span className="text-[#087f80]">BERAU</span>
                 </span>
                 <Badge variant="teal" className="text-[10px]">
-                  Assessment Umum (Tanpa Login)
+                  Kuesioner Umum (Tanpa Login)
                 </Badge>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -261,7 +234,15 @@ export function PublicAsesmenClient({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={OFFICIAL_KUESIONER_PDF_URL}
+              download="Kuesioner_Assessment_Kesiapan_OPD_Statistik_Sektoral_SIGAP_BERAU.pdf"
+              className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] font-semibold text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <FileDown className="h-3.5 w-3.5 text-[#1557b0]" />
+              <span>Unduh PDF</span>
+            </a>
             <button
               type="button"
               onClick={() => setShowPedomanModal(true)}
@@ -291,23 +272,23 @@ export function PublicAsesmenClient({
               <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#90dfd7]">
                 <Globe className="h-3.5 w-3.5" />
                 <span>
-                  INSTRUMEN ASSESSMENT PEMAHAMAN DAN KESIAPAN OPD · TAHUN 2026
+                  KUESIONER ASSESSMENT PEMAHAMAN DAN KESIAPAN OPD · TAHUN 2026
                 </span>
               </div>
               <h1 className="text-[22px] font-bold text-white sm:text-[26px]">
-                Assessment Kesiapan Penyelenggaraan Statistik Sektoral
+                Kuesioner Assessment Kesiapan Statistik Sektoral
               </h1>
               <p className="text-[13px] leading-relaxed text-[#acc5df]">
-                Instrumen ini disusun BPS Kabupaten Berau untuk memperoleh
-                gambaran tingkat pemahaman, kapasitas SDM, dan kesiapan OPD pada
-                7 Aspek Statistik Sektoral. Pilih kartu di bawah ini untuk
-                mengisi langsung tanpa login.
+                Instrumen ini digunakan BPS Kabupaten Berau untuk memetakan
+                kondisi aktual OPD, mengenali kebutuhan pembinaan, dan menyusun
+                tindak lanjut peningkatan kualitas Statistik Sektoral. Pilih
+                kartu di bawah ini untuk mengisi kuesioner tanpa perlu login.
               </p>
             </div>
 
             <div className="rounded-[10px] border border-white/15 bg-white/10 px-4 py-3 text-center">
               <p className="text-[11px] font-semibold text-[#90dfd7]">
-                INSTRUMEN TERSEDIA
+                KUESIONER TERBUKA
               </p>
               <p className="mt-0.5 text-[26px] font-extrabold text-white">
                 {assessments.length} Paket
@@ -324,12 +305,12 @@ export function PublicAsesmenClient({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari judul atau kategori instrumen assessment..."
+              placeholder="Cari judul atau kategori kuesioner assessment..."
               className="h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] pl-9 pr-3 text-[13px] focus:border-[#1557b0] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800"
             />
           </div>
           <span className="text-[12px] text-slate-500">
-            Menampilkan <strong>{filtered.length}</strong> paket assessment umum
+            Menampilkan <strong>{filtered.length}</strong> paket kuesioner umum
           </span>
         </div>
 
@@ -382,7 +363,7 @@ export function PublicAsesmenClient({
 
                 <div className="mt-4 flex items-center justify-between border-t border-[#e1e8f0] pt-3.5 dark:border-slate-800">
                   <span className="text-[12px] font-medium text-emerald-700 dark:text-emerald-400">
-                    ✓ Skala 0–3 & Kapasitas Aktual
+                    ✓ Format Kuesioner Resmi BPS Kab. Berau
                   </span>
                   <button
                     type="button"
@@ -390,7 +371,7 @@ export function PublicAsesmenClient({
                     className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-4 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
                   >
                     <ClipboardList className="h-3.5 w-3.5" />
-                    <span>Kerjakan Assessment</span>
+                    <span>Isi Kuesioner</span>
                   </button>
                 </div>
               </div>
@@ -398,26 +379,26 @@ export function PublicAsesmenClient({
           </div>
         ) : (
           <div className="rounded-[12px] border border-[#e1e8f0] bg-white p-10 text-center text-[13px] text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-            Belum ada paket assessment berstatus Umum yang dibuka saat ini.
+            Belum ada paket kuesioner berstatus Umum yang dibuka saat ini.
           </div>
         )}
       </main>
 
-      {/* POP-UP MODAL PENGERJAAN ASSESSMENT UMUM (TANPA LOGIN) */}
+      {/* POP-UP MODAL PENGERJAAN KUESIONER UMUM (Format PDF SIGAP BERAU) */}
       {fillingAssessment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
-          <div className="my-8 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[12px] border border-[#e1e8f0] bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+          <div className="my-6 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[12px] border border-[#e1e8f0] bg-[#f4f7fb] shadow-2xl dark:border-slate-800 dark:bg-slate-950">
             <div className="flex items-start justify-between gap-3 border-b border-[#e1e8f0] bg-[#10345b] px-6 py-4 text-white">
               <div>
                 <div className="flex items-center gap-2">
                   <Badge variant="teal">
-                    Instrumen Assessment Kesiapan OPD
+                    SIGAP BERAU | BPS KABUPATEN BERAU
                   </Badge>
                   <span className="text-[11px] text-[#90dfd7]">
                     {fillingAssessment.questions.length} Pertanyaan
                   </span>
                 </div>
-                <h3 className="mt-1 text-[18px] font-bold text-white">
+                <h3 className="mt-1 text-[17px] font-bold text-white sm:text-[18px]">
                   {fillingAssessment.title}
                 </h3>
               </div>
@@ -434,420 +415,55 @@ export function PublicAsesmenClient({
               onSubmit={handleSubmitPublic}
               className="flex flex-1 flex-col overflow-hidden"
             >
-              <div className="flex-1 overflow-y-auto p-6 space-y-5 text-[13px]">
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
                 {fillError && (
-                  <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-rose-800">
+                  <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[13px] text-rose-800">
                     <AlertCircle className="h-4 w-4 shrink-0" />
                     <span>{fillError}</span>
                   </div>
                 )}
 
                 {fillSuccess && (
-                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-[13px] text-emerald-900">
                     <div className="flex items-center gap-2 font-bold text-[14px]">
-                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                      <span>{fillSuccess.message}</span>
+                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                      <span>{fillSuccess}</span>
                     </div>
-                    {fillSuccess.pct !== undefined && (
-                      <div className="mt-2 space-y-1 text-[13px]">
-                        <p className="flex items-center gap-1.5 font-bold text-[#087f80]">
-                          <Award className="h-4 w-4" />
-                          <span>
-                            Nilai Kesiapan OPD Anda: {fillSuccess.pct}% —
-                            Kategori:{" "}
-                            {getReadinessCategory(fillSuccess.pct).category}
-                          </span>
-                        </p>
-                        <p className="text-[12px] text-slate-700">
-                          <strong>Arahan Pembinaan BPS:</strong>{" "}
-                          {
-                            getReadinessCategory(fillSuccess.pct)
-                              .arahanPembinaan
-                          }
-                        </p>
-                      </div>
-                    )}
                   </div>
                 )}
 
-                {/* Bagian B: IDENTITAS OPD sesuai dokumen Instrumen_Assessment_Kesiapan_OPD_Statistik_Sektoral_Berau.docx */}
-                <div className="rounded-[10px] border border-[#d0e2ff] bg-[#ebf3ff]/50 p-4 space-y-3 dark:border-blue-900 dark:bg-blue-950/30">
-                  <p className="flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wider text-[#10345b] dark:text-blue-300">
-                    <Building2 className="h-4 w-4 text-[#087f80]" />
-                    <span>B. Identitas OPD & Responden</span>
-                  </p>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <label className="block text-[12px] font-semibold text-[#142b45] dark:text-slate-200">
-                        Nama OPD *
-                      </label>
-                      <select
-                        required
-                        disabled={Boolean(fillingAssessment.targetOpdId)}
-                        value={selectedOpdId}
-                        onChange={(e) => {
-                          setSelectedOpdId(e.target.value);
-                          initQuestionsForAssessment(
-                            fillingAssessment,
-                            e.target.value
-                          );
-                        }}
-                        className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 font-semibold text-[#142b45] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                      >
-                        {opds.map((o) => (
-                          <option key={o.id} value={o.id}>
-                            {o.shortName} — {o.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-[12px] font-semibold text-[#142b45] dark:text-slate-200">
-                        Nama Responden *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={respondentName}
-                        onChange={(e) => setRespondentName(e.target.value)}
-                        placeholder="Contoh: Hendra Wijaya, S.Kom."
-                        className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[12px] font-semibold text-[#142b45] dark:text-slate-200">
-                        Jabatan / NIP
-                      </label>
-                      <input
-                        type="text"
-                        value={respondentNip}
-                        onChange={(e) => setRespondentNip(e.target.value)}
-                        placeholder="Pengelola Data / NIP"
-                        className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[12px] font-semibold text-[#142b45] dark:text-slate-200">
-                        Unit Kerja / Alamat
-                      </label>
-                      <input
-                        type="text"
-                        value={unitAddress}
-                        onChange={(e) => setUnitAddress(e.target.value)}
-                        placeholder="Subbagian Perencanaan / Tanjung Redeb"
-                        className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-[12px] font-semibold text-[#142b45] dark:text-slate-200">
-                        Kontak / Email
-                      </label>
-                      <input
-                        type="text"
-                        value={contactEmail}
-                        onChange={(e) => setContactEmail(e.target.value)}
-                        placeholder="0812... / email@beraukab.go.id"
-                        className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Daftar Pertanyaan */}
-                {fillingAssessment.questions.map((q) => {
-                  const currentAns = answerState[q.id] || {
-                    scaleValue: q.questionType === "NUMBER" ? 0 : 2,
-                    yesNoValue: "YA",
-                    textAnswer: "",
-                  };
-
-                  return (
-                    <div
-                      key={q.id}
-                      className="rounded-[10px] border border-[#e1e8f0] bg-[#f8fafc] p-4 dark:border-slate-800 dark:bg-slate-800/50"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#10345b] text-[11px] font-bold text-white">
-                            {q.order}
-                          </span>
-                          <Badge variant="secondary">{q.domainCode}</Badge>
-                          {q.indicatorRef && (
-                            <span className="text-[11px] font-mono font-semibold text-[#087f80] dark:text-teal-300">
-                              {q.indicatorRef}
-                            </span>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-slate-400">
-                          {q.questionType === "NUMBER"
-                            ? "Informasi Kapasitas (Non-Skor)"
-                            : "Skala Penilaian 0–3"}
-                        </span>
-                      </div>
-
-                      <p className="mt-2 text-[14px] font-bold text-[#142b45] dark:text-white">
-                        {q.questionText}
-                      </p>
-                      {q.helpText && (
-                        <p className="mt-1 text-[12px] font-medium text-slate-500 dark:text-slate-400">
-                          Pilihan jawaban/pengisian:{" "}
-                          <span className="font-semibold text-[#142b45] dark:text-slate-200">
-                            {q.helpText}
-                          </span>
-                        </p>
-                      )}
-
-                      {q.questionType === "SCALE_0_3" &&
-                        (() => {
-                          const questionChoices = getChoicesForQuestion(q);
-                          return (
-                            <div className="mt-3 space-y-2.5">
-                              <div
-                                className={`grid grid-cols-1 gap-2 ${
-                                  questionChoices.length === 3
-                                    ? "sm:grid-cols-3"
-                                    : "sm:grid-cols-4"
-                                }`}
-                              >
-                                {questionChoices.map((choice) => {
-                                  const active =
-                                    currentAns.scaleValue === choice.score;
-                                  return (
-                                    <button
-                                      key={choice.label}
-                                      type="button"
-                                      onClick={() =>
-                                        setAnswerState((prev) => ({
-                                          ...prev,
-                                          [q.id]: {
-                                            ...currentAns,
-                                            scaleValue: choice.score,
-                                          },
-                                        }))
-                                      }
-                                      className={`flex items-center justify-between gap-2 rounded-[8px] border px-3.5 py-2.5 text-left transition ${
-                                        active
-                                          ? "border-[#087f80] bg-[#087f80] text-white shadow-xs"
-                                          : "border-[#e1e8f0] bg-white text-[#142b45] hover:border-[#087f80] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                                      }`}
-                                    >
-                                      <span className="text-[13px] font-bold">
-                                        {choice.label}
-                                      </span>
-                                      <span
-                                        className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                                          active
-                                            ? "bg-white/20 text-white"
-                                            : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                                        }`}
-                                      >
-                                        Skor {choice.score}
-                                      </span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              <input
-                                type="text"
-                                value={currentAns.textAnswer}
-                                onChange={(e) =>
-                                  setAnswerState((prev) => ({
-                                    ...prev,
-                                    [q.id]: {
-                                      ...currentAns,
-                                      textAnswer: e.target.value,
-                                    },
-                                  }))
-                                }
-                                placeholder="Bukti dukung / catatan (cantumkan nomor SK, SOP, dokumen perencanaan, metadata, atau tautan)..."
-                                className="h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] dark:border-slate-700 dark:bg-slate-900"
-                              />
-                            </div>
-                          );
-                        })()}
-
-                      {q.questionType === "NUMBER" &&
-                        (() => {
-                          const unitLabel = getNumberUnitLabelForQuestion(q);
-                          return (
-                            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                              <div>
-                                <label className="block text-[11px] font-bold text-[#10345b] dark:text-blue-300">
-                                  {unitLabel}:
-                                </label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  value={
-                                    currentAns.scaleValue !== null &&
-                                    currentAns.scaleValue !== undefined
-                                      ? currentAns.scaleValue
-                                      : 0
-                                  }
-                                  onChange={(e) =>
-                                    setAnswerState((prev) => ({
-                                      ...prev,
-                                      [q.id]: {
-                                        ...currentAns,
-                                        scaleValue: Math.max(
-                                          0,
-                                          Number(e.target.value || 0)
-                                        ),
-                                      },
-                                    }))
-                                  }
-                                  className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 font-bold text-[#10345b] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                                />
-                              </div>
-                              <div className="sm:col-span-2">
-                                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                                  Keterangan / Rincian (Opsional):
-                                </label>
-                                <input
-                                  type="text"
-                                  value={currentAns.textAnswer}
-                                  onChange={(e) =>
-                                    setAnswerState((prev) => ({
-                                      ...prev,
-                                      [q.id]: {
-                                        ...currentAns,
-                                        textAnswer: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                  placeholder="Sebutkan rincian unit/pegawai atau nama kegiatan..."
-                                  className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-900 dark:text-white"
-                                />
-                              </div>
-                            </div>
-                          );
-                        })()}
-
-                      {q.questionType === "SCALE_1_5" && (
-                        <div className="mt-3 space-y-2.5">
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-5">
-                            {[1, 2, 3, 4, 5].map((lvl) => {
-                              const active = currentAns.scaleValue === lvl;
-                              return (
-                                <button
-                                  key={lvl}
-                                  type="button"
-                                  onClick={() =>
-                                    setAnswerState((prev) => ({
-                                      ...prev,
-                                      [q.id]: {
-                                        ...currentAns,
-                                        scaleValue: lvl,
-                                      },
-                                    }))
-                                  }
-                                  className={`flex flex-col items-start rounded-[8px] border p-2.5 text-left transition ${
-                                    active
-                                      ? "border-[#087f80] bg-[#087f80] text-white"
-                                      : "border-[#e1e8f0] bg-white text-[#142b45] hover:border-[#087f80] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                                  }`}
-                                >
-                                  <span className="text-[12px] font-bold">
-                                    {SCALE_1_5_LABELS[lvl].title}
-                                  </span>
-                                  <span
-                                    className={`mt-0.5 text-[10px] leading-snug ${
-                                      active
-                                        ? "text-[#90dfd7]"
-                                        : "text-slate-500"
-                                    }`}
-                                  >
-                                    {SCALE_1_5_LABELS[lvl].desc}
-                                  </span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      {q.questionType === "YES_NO" && (
-                        <div className="mt-3 flex flex-wrap gap-3">
-                          {[
-                            {
-                              val: "YA",
-                              label: "✓ YA — Sudah Dilaksanakan",
-                            },
-                            {
-                              val: "TIDAK",
-                              label: "✗ TIDAK — Belum Tersedia",
-                            },
-                          ].map((opt) => {
-                            const active = currentAns.yesNoValue === opt.val;
-                            return (
-                              <button
-                                key={opt.val}
-                                type="button"
-                                onClick={() =>
-                                  setAnswerState((prev) => ({
-                                    ...prev,
-                                    [q.id]: {
-                                      ...currentAns,
-                                      yesNoValue: opt.val,
-                                    },
-                                  }))
-                                }
-                                className={`rounded-[8px] border px-4 py-2 text-[12px] font-semibold transition ${
-                                  active
-                                    ? "border-[#10345b] bg-[#10345b] text-white"
-                                    : "border-[#e1e8f0] bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {q.questionType === "TEXT" && (
-                        <div className="mt-3">
-                          <textarea
-                            rows={3}
-                            value={currentAns.textAnswer}
-                            onChange={(e) =>
-                              setAnswerState((prev) => ({
-                                ...prev,
-                                [q.id]: {
-                                  ...currentAns,
-                                  textAnswer: e.target.value,
-                                },
-                              }))
-                            }
-                            placeholder="Tuliskan uraian jawaban..."
-                            className="w-full rounded-[8px] border border-[#e1e8f0] bg-white p-3 text-[12px] dark:border-slate-700 dark:bg-slate-900"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                <div>
-                  <label className="block font-bold text-[#142b45] dark:text-white">
-                    Ringkasan Kendala & Kebutuhan Pendampingan OPD (Opsional)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={summaryNotes}
-                    onChange={(e) => setSummaryNotes(e.target.value)}
-                    placeholder="Tuliskan kesimpulan umum atau permintaan topik bimbingan teknis kepada BPS Kabupaten Berau..."
-                    className="mt-1.5 w-full rounded-[8px] border border-[#e1e8f0] p-3 text-[12px] dark:border-slate-700 dark:bg-slate-800"
-                  />
-                </div>
+                <AssessmentKuesionerForm
+                  mode="fill"
+                  questions={fillingAssessment.questions}
+                  answers={answerState}
+                  onChangeAnswer={(questionId, patch) =>
+                    setAnswerState((prev) => ({
+                      ...prev,
+                      [questionId]: {
+                        ...(prev[questionId] || {
+                          scaleValue: null,
+                          yesNoValue: null,
+                          textAnswer: "",
+                        }),
+                        ...patch,
+                      },
+                    }))
+                  }
+                  opds={opds}
+                  selectedOpdId={selectedOpdId}
+                  canSelectOpd={!fillingAssessment.targetOpdId}
+                  onSelectOpd={(nextOpdId) => {
+                    setSelectedOpdId(nextOpdId);
+                    initQuestionsForAssessment(fillingAssessment, nextOpdId);
+                  }}
+                  identity={identityState}
+                  onChangeIdentity={(patch) =>
+                    setIdentityState((prev) => ({ ...prev, ...patch }))
+                  }
+                />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e8f0] bg-[#f8fafc] px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e8f0] bg-white px-6 py-3.5 dark:border-slate-800 dark:bg-slate-900">
                 <button
                   type="button"
                   onClick={() => setFillingAssessment(null)}
@@ -864,8 +480,8 @@ export function PublicAsesmenClient({
                   <Send className="h-4 w-4" />
                   <span>
                     {submitting
-                      ? "Mengirim Jawaban..."
-                      : "Kirim Jawaban Assessment"}
+                      ? "Mengirim Kuesioner..."
+                      : "Kirim Jawaban Kuesioner ke BPS"}
                   </span>
                 </button>
               </div>
@@ -884,7 +500,8 @@ export function PublicAsesmenClient({
                   Pedoman Resmi Assessment BPS Kabupaten Berau Tahun 2026
                 </Badge>
                 <h3 className="mt-1 text-[18px] font-bold text-white">
-                  Skala Penilaian (0–3), Kategori Kesiapan & Arah Pembinaan OPD
+                  Skala Penilaian Petugas (0–3), Kategori Kesiapan & Arah
+                  Pembinaan
                 </h3>
               </div>
               <button
@@ -899,7 +516,7 @@ export function PublicAsesmenClient({
             <div className="flex-1 overflow-y-auto p-6 space-y-5 text-[13px]">
               <div>
                 <h4 className="font-bold text-[#142b45] dark:text-white">
-                  E. Skala Penilaian Tingkat Penerapan (0–3)
+                  E. Skala Penilaian (Diisi Petugas Penilai BPS)
                 </h4>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {[0, 1, 2, 3].map((sc) => {
@@ -931,7 +548,7 @@ export function PublicAsesmenClient({
                     Nilai Kesiapan = (Total Skor Diperoleh ÷ Total Skor Maksimal)
                     × 100
                   </strong>
-                  .
+                  . Nomor 5, 6, 7, dan 11 tidak diberi skor.
                 </p>
                 <div className="mt-2.5 overflow-x-auto rounded-lg border border-[#e1e8f0] dark:border-slate-800">
                   <table className="w-full text-left text-[12px]">

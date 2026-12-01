@@ -176,6 +176,12 @@ export default async function AsesmenPage() {
     <AsesmenClient
       effectiveRole={effectiveUser.role}
       userOpd={userOpd}
+      currentUserInfo={{
+        name: effectiveUser.name,
+        email: effectiveUser.email,
+        jabatan: effectiveUser.jabatan || "",
+        phone: effectiveUser.phone || "",
+      }}
       opds={opds}
       assessments={serializedAssessments}
     />
