@@ -517,298 +517,142 @@ export function EpssWorkspaceClient({
   }
 
   return (
-    <div
-      className="mx-auto max-w-[1160px] space-y-6"
-      data-node-id="4:3630"
-    >
-      {/* Judul halaman (Figma 4:3686) */}
-      <div
-        className="flex flex-wrap items-end justify-between gap-4"
-        data-node-id="4:3686"
-      >
-        <div className="max-w-3xl" data-node-id="4:3687">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#087f80] dark:text-teal-400">
-            {effectiveRole === "OPERATOR_OPD"
-              ? `PENILAIAN EPSS & UNGGAH BUKTI DUKUNG — ${selectedOpd.shortName}`
-              : effectiveRole === "PEMBINA_SEKTORAL"
-              ? "PANEL PEMERIKSAAN & PENILAIAN PEMBINA SEKTORAL BPS"
-              : "EVALUASI PENYELENGGARAAN STATISTIK SEKTORAL (EPSS)"}
-          </p>
-          <h1 className="mt-1 text-[26px] font-bold tracking-tight text-[#142b45] dark:text-white">
-            {effectiveRole === "OPERATOR_OPD"
-              ? `Penilaian EPSS & Bukti Dukung — ${selectedOpd.shortName} (${selectedYear})`
-              : effectiveRole === "PEMBINA_SEKTORAL"
-              ? `Penilaian & Reviu Kematangan EPSS (${selectedYear})`
-              : `Penilaian EPSS — Persiapan Bukti & Evaluasi (${selectedYear})`}
+    <div className="mx-auto max-w-[1160px] space-y-5">
+      {/* Header 1 Baris: Judul + Periode + Ekspor */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
+            Penilaian EPSS
           </h1>
-          <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-400">
-            Hierarki lengkap 5 Domain, 19 Aspek, dan 38 Indikator resmi sesuai
-            Petunjuk Teknis Penilaian EPSS Badan Pusat Statistik.
-          </p>
+          {(selectedOpd.activity1Name || selectedOpd.activity2Name) && (
+            <p className="mt-0.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
+              {selectedOpd.shortName} · Lokus:{" "}
+              {[selectedOpd.activity1Name, selectedOpd.activity2Name]
+                .filter(Boolean)
+                .join(" / ")}
+            </p>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-[#e1e8f0] bg-white px-4 text-[13px] font-semibold text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            data-node-id="4:3691"
-          >
-            <Download className="h-4 w-4 text-[#1557b0]" />
-            <span>Unduh Rekap CSV</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Requirement: Pembina Sektoral can see all progress for all OPDs before entering/reviewing */}
-      {canReview && (
-        <div className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-            <div>
-              <h2 className="text-[15px] font-bold text-[#142b45] dark:text-white">
-                Ringkasan Progres Seluruh OPD Kabupaten Berau — Periode{" "}
-                {selectedYear}
-              </h2>
-              <p className="text-[12px] text-slate-500 dark:text-slate-400">
-                Pilih instansi OPD di bawah ini untuk memeriksa bukti dukung PDF
-                dan memberikan skor Tingkat Kematangan (Level 1–5).
-              </p>
-            </div>
-            <Badge variant="teal">
-              Sedang Memeriksa: {selectedOpd.shortName}
-            </Badge>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {allOpdSummaries.map((opd) => {
-              const isSelected = opd.id === selectedOpd.id;
-              return (
-                <button
-                  key={opd.id}
-                  type="button"
-                  onClick={() => handleOpdChange(opd.id)}
-                  className={`flex flex-col justify-between rounded-[10px] border p-3.5 text-left transition ${
-                    isSelected
-                      ? "border-[#1557b0] bg-[#ebf3ff]/60 ring-2 ring-[#1557b0]/20 dark:border-blue-500 dark:bg-blue-950/50"
-                      : "border-[#e1e8f0] bg-[#f8fafc]/60 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/40"
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#142b45] dark:text-white">
-                        <Building2 className="h-3.5 w-3.5 text-[#1557b0]" />
-                        {opd.shortName}
-                      </span>
-                      <span className="rounded bg-[#10345b] px-2 py-0.5 text-[11px] font-bold text-white dark:bg-blue-600">
-                        IPS {opd.estimatedIps}
-                      </span>
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-                      {opd.name}
-                    </p>
-                  </div>
-
-                  <div className="mt-3 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px] font-semibold">
-                      <span>Progres: {opd.completionPct}%</span>
-                      <span className="text-slate-500">
-                        {opd.filledCount}/38 Indikator · {opd.documentCount} File
-                      </span>
-                    </div>
-                    <ProgressBar
-                      percentage={opd.completionPct}
-                      colorClass={
-                        opd.completionPct >= 70
-                          ? "bg-[#087f80]"
-                          : "bg-[#1557b0]"
-                      }
-                    />
-                    <div className="flex items-center justify-between pt-1 text-[11px]">
-                      <span className="text-emerald-700 dark:text-emerald-400 font-medium">
-                        {opd.verifiedCount} Terverifikasi
-                      </span>
-                      {opd.waitingCount > 0 ? (
-                        <span className="font-semibold text-amber-600 dark:text-amber-400">
-                          {opd.waitingCount} Menunggu Reviu →
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">Pilih OPD →</span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Pemberitahuan data contoh / Lokus Kegiatan (Figma 4:3694) */}
-      <div
-        className="flex items-start gap-3.5 rounded-[12px] border border-[#d0e2ff] bg-[#ebf3ff]/70 p-4 dark:border-blue-900 dark:bg-blue-950/40"
-        data-node-id="4:3694"
-      >
-        <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#1557b0] dark:text-blue-400" />
-        <div className="space-y-1 text-[13px]" data-node-id="4:3696">
-          <p className="font-bold text-[#10345b] dark:text-blue-200">
-            Lokus 2 Kegiatan Statistik Sektoral — {selectedOpd.name}
-          </p>
-          <p className="text-slate-700 dark:text-slate-300">
-            <strong>Kegiatan 1:</strong> {selectedOpd.activity1Name} ·{" "}
-            <strong>Kegiatan 2:</strong> {selectedOpd.activity2Name}. Sesuai
-            Petunjuk Teknis Penilaian EPSS, setiap indikator wajib dilengkapi
-            bukti dukung yang mandiri dan utuh.
-          </p>
-        </div>
-      </div>
-
-      {/* Konteks evaluasi: Pemilihan periode & OPD (Figma 4:3699) */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[#e1e8f0] bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
-        data-node-id="4:3699"
-      >
-        <div
-          className="flex flex-wrap items-center gap-3"
-          data-node-id="4:3700"
-        >
-          <span className="text-[13px] font-semibold text-[#142b45] dark:text-slate-200">
-            Periode & Instansi:
-          </span>
-
-          {/* Year selector (4:3702) */}
+        <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Pilih periode EPSS"
             value={selectedYear}
             onChange={(e) => handleYearChange(Number(e.target.value))}
-            className="h-[42px] rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] px-3.5 text-[13px] font-semibold text-[#10345b] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
-            data-node-id="4:3702"
+            className="h-[36px] rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
           >
             {periods.map((p) => (
               <option key={p.year} value={p.year}>
-                Periode EPSS {p.year} ({p.status})
+                Periode {p.year}
               </option>
             ))}
           </select>
 
-          {/* OPD selector (4:3705): Hanya Pembina BPS & Superadmin yang dapat berpindah OPD */}
-          {effectiveRole === "OPERATOR_OPD" ? (
-            <div
-              className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] px-3.5 text-[13px] font-semibold text-[#142b45] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              data-node-id="4:3705"
-            >
-              <Building2 className="h-4 w-4 text-[#1557b0]" />
-              <span>
-                {selectedOpd.name} ({selectedOpd.completionPct}%)
-              </span>
-            </div>
-          ) : (
-            <select
-              value={selectedOpd.id}
-              onChange={(e) => handleOpdChange(e.target.value)}
-              className="h-[42px] rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] px-3.5 text-[13px] font-semibold text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              data-node-id="4:3705"
-            >
-              {allOpdSummaries.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name} ({o.completionPct}%)
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2.5" data-node-id="4:3708">
-          <Badge variant="teal" className="px-3 py-1 text-[12px]">
-            Estimasi IPS {selectedOpd.shortName}: {selectedOpd.estimatedIps}
-          </Badge>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            <span>Ekspor CSV</span>
+          </button>
         </div>
       </div>
 
-      {/* Ringkasan persiapan (Figma 4:3710 — 3 cards) */}
-      <div
-        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
-        data-node-id="4:3710"
-      >
-        <div
-          className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          data-node-id="4:3711"
-        >
-          <div
-            className="flex items-center justify-between"
-            data-node-id="4:3712"
-          >
-            <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
-              Kelengkapan Bukti Indikator
-            </span>
-            <ChartPie className="h-5 w-5 text-[#1557b0]" />
+      {/* Satu-satunya Pemilih OPD untuk Pembina/Superadmin (ringkas, tanpa duplikasi dropdown) */}
+      {canReview && (
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+          {allOpdSummaries.map((opd) => {
+            const isSelected = opd.id === selectedOpd.id;
+            return (
+              <button
+                key={opd.id}
+                type="button"
+                onClick={() => handleOpdChange(opd.id)}
+                className={`rounded-[10px] border px-3.5 py-2.5 text-left transition ${
+                  isSelected
+                    ? "border-[#10345b] bg-[#10345b] text-white dark:border-blue-500 dark:bg-blue-600"
+                    : "border-slate-200/90 bg-white text-[#142b45] hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-[13px] font-semibold">
+                    {opd.shortName}
+                  </span>
+                  <span
+                    className={`shrink-0 text-[12px] font-semibold ${
+                      isSelected ? "text-[#90dfd7]" : "text-[#087f80] dark:text-teal-400"
+                    }`}
+                  >
+                    IPS {opd.estimatedIps}
+                  </span>
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-[11.5px]">
+                  <span className={isSelected ? "text-[#bfd3e8]" : "text-slate-500 dark:text-slate-400"}>
+                    {opd.filledCount}/38 ({opd.completionPct}%) · {opd.verifiedCount} selesai
+                  </span>
+                  {opd.waitingCount > 0 && (
+                    <span className={isSelected ? "text-amber-300 font-medium" : "text-amber-600 dark:text-amber-400 font-medium"}>
+                      {opd.waitingCount} antre
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Strip Metrik Ringkas (4 Angka Utama OPD Aktif) */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Estimasi IPS
+          </p>
+          <p className="mt-1 text-[22px] font-semibold text-[#10345b] dark:text-blue-300">
+            {selectedOpd.estimatedIps}
+          </p>
+        </div>
+
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="text-slate-500 dark:text-slate-400">Kelengkapan</span>
+            <span className="text-slate-400">{selectedOpd.filledCount}/38</span>
           </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#142b45] dark:text-white">
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
             {selectedOpd.completionPct}%
           </p>
-          <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
-            {selectedOpd.filledCount} dari 38 indikator resmi telah diisi
-          </p>
         </div>
 
-        <div
-          className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          data-node-id="4:3717"
-        >
-          <div
-            className="flex items-center justify-between"
-            data-node-id="4:3718"
-          >
-            <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
-              Berkas Bukti Dukung
-            </span>
-            <Files className="h-5 w-5 text-[#087f80]" />
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="text-slate-500 dark:text-slate-400">Terverifikasi</span>
+            {selectedOpd.waitingCount > 0 && (
+              <span className="text-amber-600 dark:text-amber-400">
+                {selectedOpd.waitingCount} antre
+              </span>
+            )}
           </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#142b45] dark:text-white">
-            {selectedOpd.documentCount}
-          </p>
-          <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
-            Dokumen (.pdf / .zip / .docx) tersimpan di peladen
-          </p>
-        </div>
-
-        <div
-          className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          data-node-id="4:3723"
-        >
-          <div
-            className="flex items-center justify-between"
-            data-node-id="4:3724"
-          >
-            <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
-              Status Pemeriksaan BPS
-            </span>
-            <FileClock className="h-5 w-5 text-amber-600" />
-          </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#142b45] dark:text-white">
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
             {selectedOpd.verifiedCount}/38
           </p>
-          <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
-            {selectedOpd.waitingCount} menunggu periksa ·{" "}
-            {selectedOpd.revisionCount} perlu revisi
+        </div>
+
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Berkas Bukti
+          </p>
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
+            {selectedOpd.documentCount}
           </p>
         </div>
       </div>
 
-      {/* Satu Tabel Utuh Bertingkat (Tree-Table: Domain ▸ Aspek ▸ Indikator) */}
-      <div className="overflow-hidden rounded-[12px] border border-[#e1e8f0] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {/* Bilah Kontrol Atas: Pencarian, Filter Status, Filter Domain, & Kontrol Tingkatan */}
-        <div className="border-b border-[#e1e8f0] p-4 dark:border-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[16px] font-bold text-[#142b45] dark:text-white">
-                Tabel Bertingkat Penilaian EPSS (Domain ▸ Aspek ▸ Indikator)
-              </h2>
-              <p className="text-[12px] text-slate-500 dark:text-slate-400">
-                Klik pada baris <strong>Domain</strong> atau{" "}
-                <strong>Aspek</strong> untuk membuka/menutup tingkatan di
-                bawahnya.
-              </p>
-            </div>
-
+      {/* Tabel Bertingkat (Domain ▸ Aspek ▸ Indikator) */}
+      <div className="overflow-hidden rounded-[12px] border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+        {/* Bilah Kontrol Atas */}
+        <div className="border-b border-slate-200/90 p-3.5 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -816,86 +660,75 @@ export function EpssWorkspaceClient({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari kode (10101) atau nama..."
-                  className="h-[34px] w-[210px] rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] pl-9 pr-3 text-[12px] focus:border-[#1557b0] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+                  placeholder="Cari indikator..."
+                  className="h-[34px] w-[200px] rounded-[8px] border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-[12.5px] focus:border-[#1557b0] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800"
                 />
               </div>
 
               <select
                 value={selectedStatusFilter}
                 onChange={(e) => setSelectedStatusFilter(e.target.value)}
-                className="h-[34px] rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] px-2.5 text-[12px] font-medium focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+                className="h-[34px] rounded-[8px] border border-slate-200 bg-slate-50/70 px-2.5 text-[12.5px] font-medium focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800"
               >
                 <option value="ALL">Semua Status</option>
-                <option value="TERVERIFIKASI">Terverifikasi BPS</option>
+                <option value="TERVERIFIKASI">Terverifikasi</option>
                 <option value="MENUNGGU_PERIKSA">Menunggu Periksa</option>
                 <option value="REVISI">Perlu Revisi</option>
                 <option value="BELUM_DIISI">Belum Diisi</option>
               </select>
+            </div>
 
-              {/* Kontrol Buka/Tutup Tingkatan Hierarki */}
-              <div className="inline-flex items-center rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] p-0.5 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-800">
-                <button
-                  type="button"
-                  onClick={collapseToDomains}
-                  className={`rounded-[6px] px-2.5 py-1 transition ${
-                    activeHierarchyLevel === 1
-                      ? "bg-[#10345b] text-white shadow-2xs dark:bg-blue-600"
-                      : "text-slate-600 hover:bg-white hover:text-[#10345b] dark:text-slate-300 dark:hover:bg-slate-700"
-                  }`}
-                  title="Tampilkan hanya ringkasan 5 Domain"
-                >
-                  Lv.1 Domain
-                </button>
-                <button
-                  type="button"
-                  onClick={collapseToAspects}
-                  className={`rounded-[6px] px-2.5 py-1 transition ${
-                    activeHierarchyLevel === 2
-                      ? "bg-[#10345b] text-white shadow-2xs dark:bg-blue-600"
-                      : "text-slate-600 hover:bg-white hover:text-[#10345b] dark:text-slate-300 dark:hover:bg-slate-700"
-                  }`}
-                  title="Tampilkan sampai tingkat 19 Aspek"
-                >
-                  Lv.2 Aspek
-                </button>
-                <button
-                  type="button"
-                  onClick={expandAllHierarchy}
-                  className={`rounded-[6px] px-2.5 py-1 transition ${
-                    activeHierarchyLevel === 3
-                      ? "bg-[#10345b] text-white shadow-2xs dark:bg-blue-600"
-                      : "text-slate-600 hover:bg-white hover:text-[#10345b] dark:text-slate-300 dark:hover:bg-slate-700"
-                  }`}
-                  title="Buka seluruh 38 Indikator"
-                >
-                  Lv.3 Semua Indikator
-                </button>
-              </div>
+            {/* Kontrol Buka/Tutup Tingkatan Hierarki */}
+            <div className="inline-flex items-center rounded-[8px] border border-slate-200 bg-slate-50 p-0.5 text-[11.5px] font-medium dark:border-slate-700 dark:bg-slate-800">
+              <button
+                type="button"
+                onClick={collapseToDomains}
+                className={`rounded-[6px] px-2.5 py-1 transition ${
+                  activeHierarchyLevel === 1
+                    ? "bg-white text-[#142b45] shadow-2xs dark:bg-slate-700 dark:text-white"
+                    : "text-slate-500 hover:text-[#142b45] dark:text-slate-400"
+                }`}
+              >
+                Domain
+              </button>
+              <button
+                type="button"
+                onClick={collapseToAspects}
+                className={`rounded-[6px] px-2.5 py-1 transition ${
+                  activeHierarchyLevel === 2
+                    ? "bg-white text-[#142b45] shadow-2xs dark:bg-slate-700 dark:text-white"
+                    : "text-slate-500 hover:text-[#142b45] dark:text-slate-400"
+                }`}
+              >
+                Aspek
+              </button>
+              <button
+                type="button"
+                onClick={expandAllHierarchy}
+                className={`rounded-[6px] px-2.5 py-1 transition ${
+                  activeHierarchyLevel === 3
+                    ? "bg-white text-[#142b45] shadow-2xs dark:bg-slate-700 dark:text-white"
+                    : "text-slate-500 hover:text-[#142b45] dark:text-slate-400"
+                }`}
+              >
+                Indikator
+              </button>
             </div>
           </div>
 
           {/* Pill Tabs Filter Cepat Domain */}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 pt-3 border-t border-[#e1e8f0] dark:border-slate-800">
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
             <button
               type="button"
               onClick={() => setSelectedDomainFilter("ALL")}
-              className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-[11.5px] font-medium transition ${
                 selectedDomainFilter === "ALL"
                   ? "border-[#10345b] bg-[#10345b] text-white dark:border-blue-600 dark:bg-blue-600"
-                  : "border-[#e1e8f0] bg-[#f8fafc] text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
               }`}
             >
-              <span>Semua Domain</span>
-              <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                  selectedDomainFilter === "ALL"
-                    ? "bg-white/20 text-white"
-                    : "bg-slate-200/80 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
-                }`}
-              >
-                {selectedOpd.filledCount}/38
-              </span>
+              <span>Semua</span>
+              <span className="opacity-75">{selectedOpd.filledCount}/38</span>
             </button>
 
             {domainSummaryRows.map((row) => {
@@ -905,24 +738,16 @@ export function EpssWorkspaceClient({
                   key={row.domain.id}
                   type="button"
                   onClick={() => setSelectedDomainFilter(row.domain.code)}
-                  className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1.5 text-left text-[11px] font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-[7px] border px-2.5 py-1 text-left text-[11.5px] font-medium transition ${
                     isActive
                       ? "border-[#10345b] bg-[#10345b] text-white dark:border-blue-600 dark:bg-blue-600"
-                      : "border-[#e1e8f0] bg-[#f8fafc] text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   }`}
                 >
                   <span>
                     D{row.domain.code}: {row.domain.name}
                   </span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                      isActive
-                        ? "bg-white/20 text-white"
-                        : row.filledInds === row.totalInds
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                        : "bg-slate-200/80 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
-                    }`}
-                  >
+                  <span className="opacity-75">
                     {row.filledInds}/{row.totalInds}
                   </span>
                 </button>
@@ -1580,12 +1405,12 @@ export function EpssWorkspaceClient({
               onSubmit={handleUploadSubmit}
               className="mt-4 space-y-4 text-[13px]"
             >
-              {/* Langkah 1: Pilih Level Mandiri 1-5 dengan Tombol Cepat */}
+              {/* Level Mandiri 1-5 */}
               <div>
-                <label className="block font-semibold text-[#142b45] dark:text-slate-200">
-                  1. Pilih Klaim Tingkat Kematangan Mandiri (Level 1–5)
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Klaim Tingkat Kematangan (Level 1–5)
                 </label>
-                <div className="mt-2 grid grid-cols-5 gap-2">
+                <div className="mt-1.5 grid grid-cols-5 gap-2">
                   {[
                     { lvl: 1, label: "Rintisan" },
                     { lvl: 2, label: "Terkelola" },
@@ -1599,11 +1424,11 @@ export function EpssWorkspaceClient({
                       onClick={() => setUploadSelfScore(item.lvl)}
                       className={`flex flex-col items-center rounded-[8px] border p-2 text-center transition ${
                         uploadSelfScore === item.lvl
-                          ? "border-[#10345b] bg-[#10345b] text-white shadow-xs dark:border-blue-600 dark:bg-blue-600"
-                          : "border-[#e1e8f0] bg-white text-[#142b45] hover:border-[#1557b0] dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                          ? "border-[#10345b] bg-[#10345b] text-white dark:border-blue-600 dark:bg-blue-600"
+                          : "border-slate-200 bg-white text-[#142b45] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                       }`}
                     >
-                      <span className="text-[14px] font-bold">
+                      <span className="text-[13.5px] font-semibold">
                         Level {item.lvl}
                       </span>
                       <span
@@ -1620,36 +1445,36 @@ export function EpssWorkspaceClient({
                 </div>
               </div>
 
-              {/* Langkah 2: Unggah Berkas Bukti */}
+              {/* Unggah Berkas Bukti */}
               <div>
-                <label className="block font-semibold text-[#142b45] dark:text-slate-200">
-                  2. Unggah Berkas Bukti Dukung (.pdf, .zip, .docx — Maks. 5 MB)
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Berkas Bukti (.pdf, .zip, .docx · maks. 5 MB)
                 </label>
                 <input
                   type="file"
                   accept=".pdf,.zip,.docx,application/pdf,application/zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="mt-1.5 block w-full rounded-[8px] border border-dashed border-[#1557b0] bg-[#ebf3ff]/30 p-2.5 text-[12px] file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[12px] file:font-semibold file:text-white hover:file:bg-[#142b45] dark:border-blue-700 dark:bg-slate-800/60"
+                  className="mt-1.5 block w-full rounded-[8px] border border-dashed border-slate-300 bg-slate-50/70 p-2 text-[12px] file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-white hover:file:bg-[#142b45] dark:border-slate-700 dark:bg-slate-800/60"
                 />
                 {replaceDocId && (
                   <p className="mt-1 text-[11px] font-medium text-amber-600">
-                    Mode Ganti Berkas Aktif: Berkas baru akan menggantikan dokumen yang dipilih di atas.
+                    Berkas baru akan menggantikan dokumen yang dipilih.
                   </p>
                 )}
               </div>
 
-              {/* Langkah 3: Catatan / Keterangan Singkat (Opsional) */}
+              {/* Keterangan (Opsional) */}
               <div>
-                <label className="block font-semibold text-[#142b45] dark:text-slate-200">
-                  3. Catatan / Keterangan Singkat{" "}
-                  <span className="font-normal text-slate-400">(Opsional)</span>
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Keterangan{" "}
+                  <span className="font-normal text-slate-400">(opsional)</span>
                 </label>
                 <textarea
                   rows={2}
                   value={uploadNarrative}
                   onChange={(e) => setUploadNarrative(e.target.value)}
-                  placeholder="Opsional: Tambahkan keterangan singkat dokumen atau halaman rujukan bila diperlukan..."
-                  className="mt-1.5 w-full rounded-[8px] border border-[#e1e8f0] p-2.5 text-[12px] leading-relaxed focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+                  placeholder="Catatan atau nomor halaman rujukan"
+                  className="mt-1.5 w-full rounded-[8px] border border-slate-200 p-2.5 text-[12.5px] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800"
                 />
               </div>
 

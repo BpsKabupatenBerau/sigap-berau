@@ -192,11 +192,8 @@ export function MateriClient({
         mat.format.toUpperCase() === "PDF"
           ? "application/pdf"
           : "application/octet-stream",
-      fileSize: 2500000,
-      pageNumber: resolveFolderKey(mat.category),
-      description: mat.description,
-      indicatorCode: resolveFolderKey(mat.category),
-      opdName: mat.targetAudience || "Semua OPD",
+      fileSizeLabel: mat.fileSize,
+      subtitle: resolveFolderKey(mat.category),
     });
   }
 

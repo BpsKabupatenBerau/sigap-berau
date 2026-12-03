@@ -388,43 +388,29 @@ export function AsesmenClient({
 
   return (
     <div className="mx-auto max-w-[1160px] space-y-5">
-      {/* Header Ringkas */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-3xl">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#087f80] dark:text-teal-400">
-            SIGAP BERAU · KUESIONER ASSESSMENT PEMAHAMAN & KESIAPAN OPD 2026
-          </p>
-          <h1 className="mt-1 text-[24px] font-bold tracking-tight text-[#142b45] dark:text-white">
-            {effectiveRole === "OPERATOR_OPD"
-              ? `Kuesioner Assessment Kesiapan — ${
-                  userOpd?.shortName || "OPD"
-                }`
-              : "Kuesioner Assessment Kesiapan OPD (7 Aspek)"}
-          </h1>
-          <p className="mt-1 text-[13px] text-slate-600 dark:text-slate-400">
-            Format kuesioner resmi BPS Kabupaten Berau: Responden mencentang
-            pilihan jawaban & mengisi bukti/catatan; skor 0–3 diisi oleh petugas
-            penilai BPS.
-          </p>
-        </div>
+      {/* Header 1 Baris */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
+          Asesmen Kesiapan
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <a
             href={OFFICIAL_KUESIONER_PDF_URL}
             download="Kuesioner_Assessment_Kesiapan_OPD_Statistik_Sektoral_SIGAP_BERAU.pdf"
-            className="inline-flex h-[40px] items-center gap-1.5 rounded-[8px] border border-[#e1e8f0] bg-white px-3.5 text-[12px] font-semibold text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
-            <FileDown className="h-4 w-4 text-[#1557b0]" />
-            <span>Unduh PDF Kuesioner</span>
+            <FileDown className="h-3.5 w-3.5 text-slate-500" />
+            <span>PDF</span>
           </a>
 
           <button
             type="button"
             onClick={() => setShowPedomanModal(true)}
-            className="inline-flex h-[40px] items-center gap-1.5 rounded-[8px] border border-[#e1e8f0] bg-white px-3.5 text-[12px] font-semibold text-[#10345b] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
+            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
-            <BookOpen className="h-4 w-4 text-[#087f80]" />
-            <span>Pedoman Skala 0–3</span>
+            <BookOpen className="h-3.5 w-3.5 text-slate-500" />
+            <span>Pedoman</span>
           </button>
 
           {canManage && (
@@ -433,20 +419,20 @@ export function AsesmenClient({
                 href="/asesmen-publik"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-[40px] items-center gap-1.5 rounded-[8px] border border-teal-200 bg-teal-50 px-3.5 text-[12px] font-semibold text-[#087f80] hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
-                <Globe className="h-4 w-4" />
-                <span>Halaman Tanpa Login</span>
-                <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+                <Globe className="h-3.5 w-3.5 text-[#087f80]" />
+                <span>Halaman Publik</span>
+                <ExternalLink className="h-3 w-3 text-slate-400" />
               </a>
 
               <button
                 type="button"
                 onClick={() => setShowCreateModal(true)}
-                className="inline-flex h-[40px] items-center gap-2 rounded-[8px] bg-[#10345b] px-4 text-[13px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
               >
                 <Plus className="h-4 w-4" />
-                <span>Buat Kuesioner Baru</span>
+                <span>Kuesioner</span>
               </button>
             </>
           )}
@@ -454,25 +440,25 @@ export function AsesmenClient({
       </div>
 
       {/* Bilah Pencarian & Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#e1e8f0] bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="relative flex-1 min-w-[240px]">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="relative min-w-[220px] flex-1 max-w-[340px]">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari judul atau kategori kuesioner assessment..."
-            className="h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] pl-9 pr-3 text-[13px] focus:border-[#1557b0] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+            placeholder="Cari kuesioner..."
+            className="h-[36px] w-full rounded-[8px] border border-slate-200 bg-white pl-9 pr-3 text-[13px] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-[38px] rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] px-3 text-[12px] font-semibold text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="h-[36px] rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
-            <option value="ALL">Semua Kategori ({assessments.length})</option>
+            <option value="ALL">Semua Kategori</option>
             {categories.map((cat) => (
               <option key={cat} value={cat}>
                 {cat}
@@ -483,15 +469,15 @@ export function AsesmenClient({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-[38px] rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] px-3 text-[12px] font-semibold text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="h-[36px] rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           >
             <option value="ALL">Semua Status</option>
-            <option value="AKTIF">Status: Aktif Dibuka</option>
-            <option value="DITUTUP">Status: Ditutup</option>
+            <option value="AKTIF">Aktif</option>
+            <option value="DITUTUP">Ditutup</option>
             {effectiveRole === "OPERATOR_OPD" && (
               <>
-                <option value="BELUM_DIISI">Belum Dikirim OPD</option>
-                <option value="SUDAH_DIISI">Sudah Dikirim OPD</option>
+                <option value="BELUM_DIISI">Belum Dikirim</option>
+                <option value="SUDAH_DIISI">Sudah Dikirim</option>
               </>
             )}
           </select>
@@ -525,85 +511,61 @@ export function AsesmenClient({
             return (
               <div
                 key={item.id}
-                className="flex flex-col justify-between rounded-[12px] border border-[#e1e8f0] bg-white p-5 shadow-xs transition hover:border-[#1557b0]/50 dark:border-slate-800 dark:bg-slate-900"
+                className="flex flex-col justify-between rounded-[12px] border border-slate-200/90 bg-white p-5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900"
               >
                 <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <div className="flex items-center gap-2">
                       <Badge
                         variant={
                           item.status === "AKTIF" ? "teal" : "secondary"
                         }
                       >
-                        {item.status === "AKTIF" ? "Aktif Dibuka" : "Ditutup"}
+                        {item.status === "AKTIF" ? "Aktif" : "Ditutup"}
                       </Badge>
-                      <Badge
-                        variant={isPublic ? "success" : "outline"}
-                        className="inline-flex items-center gap-1"
-                      >
-                        <Globe className="h-3 w-3" />
-                        <span>
-                          {isPublic ? "Tampil Tanpa Login" : "Wajib Login"}
-                        </span>
-                      </Badge>
-                      <Badge variant="outline">{item.category}</Badge>
+                      <span className="truncate text-slate-500 dark:text-slate-400">
+                        {item.category}
+                      </span>
                     </div>
-                    <span className="inline-flex items-center gap-1 text-[12px] font-medium text-slate-500">
-                      <Clock className="h-3.5 w-3.5 text-[#087f80]" />
-                      <span>Batas: {formatDateId(item.dueDate)}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-slate-400">
+                      <Clock className="h-3.5 w-3.5" />
+                      <span>{formatDateId(item.dueDate)}</span>
                     </span>
                   </div>
 
-                  <h2 className="mt-3 text-[17px] font-bold text-[#142b45] dark:text-white">
+                  <h2 className="mt-3 text-[16px] font-semibold text-[#142b45] dark:text-white">
                     {item.title}
                   </h2>
-                  <p className="mt-1 line-clamp-2 text-[13px] text-slate-600 dark:text-slate-400">
-                    {item.description}
-                  </p>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2.5 text-[12px] text-slate-500 dark:text-slate-400">
-                    <span className="font-semibold text-[#10345b] dark:text-blue-300">
-                      {item.questions.length} Pertanyaan
-                    </span>
-                    <span>·</span>
-                    <span>
-                      Sasaran:{" "}
-                      <strong className="text-slate-700 dark:text-slate-200">
-                        {item.targetOpdShortName || "Seluruh OPD"}
-                      </strong>
-                    </span>
+                  <p className="mt-1.5 text-[12.5px] text-slate-500 dark:text-slate-400">
+                    {item.questions.length} butir ·{" "}
+                    {item.targetOpdShortName || "Seluruh OPD"}
                     {effectiveRole === "OPERATOR_OPD" && myCatInfo && (
-                      <>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-1 font-bold text-[#087f80] dark:text-teal-400">
-                          <Award className="h-3.5 w-3.5" />
-                          Nilai BPS: {myResponse?.readinessPct}% (
-                          {myCatInfo.category})
-                        </span>
-                      </>
+                      <span className="ml-2 font-semibold text-[#087f80] dark:text-teal-400">
+                        · Nilai {myResponse?.readinessPct}% ({myCatInfo.category})
+                      </span>
                     )}
-                  </div>
+                  </p>
 
                   {effectiveRole === "OPERATOR_OPD" &&
                     myResponse?.pembinaFeedback && (
-                      <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-2 text-[12px] text-teal-900 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
+                      <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-700 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-300">
                         <p className="line-clamp-2">
-                          <strong>Arahan Pembina BPS:</strong>{" "}
+                          <span className="font-semibold">Arahan BPS:</span>{" "}
                           {myResponse.pembinaFeedback}
                         </p>
                       </div>
                     )}
 
                   {canManage && (
-                    <div className="mt-3.5 space-y-2.5">
-                      <div className="rounded-lg border border-[#e1e8f0] bg-[#f8fafc] p-3 dark:border-slate-800 dark:bg-slate-800/50">
-                        <div className="flex items-center justify-between text-[12px] font-semibold">
-                          <span className="text-[#142b45] dark:text-slate-200">
-                            Progres Respons OPD: {submittedCount}/{targetedCount}{" "}
-                            OPD
+                    <div className="mt-4 space-y-2.5">
+                      <div>
+                        <div className="flex items-center justify-between text-[12px]">
+                          <span className="text-slate-500 dark:text-slate-400">
+                            Respons OPD
                           </span>
-                          <span className="text-[#087f80] dark:text-teal-400">
-                            {progressPct}%
+                          <span className="font-semibold text-[#142b45] dark:text-slate-200">
+                            {submittedCount}/{targetedCount} ({progressPct}%)
                           </span>
                         </div>
                         <div className="mt-1.5">
@@ -618,18 +580,11 @@ export function AsesmenClient({
                         </div>
                       </div>
 
-                      {/* Toggle Switch: Tampilkan / Sembunyikan di Kumpulan Asesmen Tanpa Login */}
-                      <div className="flex items-center justify-between gap-3 rounded-lg border border-[#e1e8f0] bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/70">
-                        <div className="min-w-0">
-                          <p className="text-[12px] font-bold text-[#142b45] dark:text-white">
-                            Tampilkan di Asesmen Tanpa Login
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {isPublic
-                              ? "Ditampilkan pada halaman publik (/asesmen-publik)"
-                              : "Disembunyikan dari halaman publik (khusus login)"}
-                          </p>
-                        </div>
+                      {/* Toggle Switch tunggal untuk visibilitas halaman tanpa login */}
+                      <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+                        <span className="text-[12px] font-medium text-[#142b45] dark:text-slate-200">
+                          Tampil tanpa login
+                        </span>
 
                         <button
                           type="button"
@@ -637,33 +592,24 @@ export function AsesmenClient({
                           aria-checked={isPublic}
                           disabled={isToggling}
                           onClick={() => handleTogglePublic(item)}
-                          className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-60 ${
+                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-60 ${
                             isPublic
-                              ? "border-teal-200 bg-teal-50 text-[#087f80] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
-                              : "border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                              ? "bg-[#087f80]"
+                              : "bg-slate-300 dark:bg-slate-600"
                           }`}
                         >
                           <span
-                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
-                              isPublic
-                                ? "bg-[#087f80]"
-                                : "bg-slate-300 dark:bg-slate-600"
+                            className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                              isPublic ? "translate-x-4.5" : "translate-x-1"
                             }`}
-                          >
-                            <span
-                              className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
-                                isPublic ? "translate-x-4.5" : "translate-x-1"
-                              }`}
-                            />
-                          </span>
-                          <span>{isPublic ? "Tampil" : "Sembunyi"}</span>
+                          />
                         </button>
                       </div>
                     </div>
                   )}
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-[#e1e8f0] pt-3.5 dark:border-slate-800">
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
                   {effectiveRole === "OPERATOR_OPD" && userOpd ? (
                     <>
                       <div>{renderResponseBadge(myResponse?.status)}</div>
@@ -671,10 +617,10 @@ export function AsesmenClient({
                         <button
                           type="button"
                           disabled
-                          className="inline-flex items-center gap-1.5 rounded-[8px] bg-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-600 opacity-70 dark:bg-slate-700 dark:text-slate-300"
+                          className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-slate-200 px-3.5 text-[12px] font-medium text-slate-500 dark:bg-slate-800"
                         >
                           <Lock className="h-3.5 w-3.5" />
-                          <span>Kuesioner Ditutup</span>
+                          <span>Ditutup</span>
                         </button>
                       ) : (
                         <a
@@ -683,16 +629,15 @@ export function AsesmenClient({
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#10345b] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+                          className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
                         >
-                          <ClipboardList className="h-3.5 w-3.5" />
                           <span>
                             {myResponse?.status === "DIKIRIM" ||
                             myResponse?.status === "DIREVIU"
-                              ? "Lihat / Perbarui Kuesioner"
+                              ? "Lihat Kuesioner"
                               : myResponse?.status === "DRAF"
-                              ? "Lanjutkan Kuesioner"
-                              : "Isi Kuesioner Assessment"}
+                              ? "Lanjutkan"
+                              : "Isi Kuesioner"}
                           </span>
                           <ExternalLink className="h-3.5 w-3.5 opacity-80" />
                         </a>
@@ -700,61 +645,44 @@ export function AsesmenClient({
                     </>
                   ) : (
                     <>
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => handleToggleStatus(item)}
-                          className="inline-flex h-[34px] items-center gap-1 rounded-[7px] border border-[#e1e8f0] bg-[#f8fafc] px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          className="inline-flex h-[32px] items-center gap-1 rounded-[7px] border border-slate-200 bg-white px-2.5 text-[11.5px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                         >
                           {item.status === "AKTIF" ? (
                             <>
-                              <Lock className="h-3 w-3 text-amber-600" />
+                              <Lock className="h-3 w-3" />
                               <span>Tutup</span>
                             </>
                           ) : (
                             <>
-                              <Unlock className="h-3 w-3 text-emerald-600" />
+                              <Unlock className="h-3 w-3" />
                               <span>Buka</span>
                             </>
                           )}
                         </button>
 
                         {isPublic && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyPublicLink(item.id)}
-                              className="inline-flex h-[34px] items-center gap-1 rounded-[7px] border border-teal-200 bg-teal-50/70 px-2.5 text-[11px] font-semibold text-[#087f80] hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
-                            >
-                              <Link2 className="h-3 w-3" />
-                              <span>
-                                {copiedId === item.id
-                                  ? "Tautan Disalin!"
-                                  : "Link Umum"}
-                              </span>
-                            </button>
-
-                            <a
-                              href={`/asesmen-publik/${encodeURIComponent(
-                                item.id
-                              )}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex h-[34px] items-center gap-1 rounded-[7px] border border-[#e1e8f0] bg-[#f8fafc] px-2.5 text-[11px] font-semibold text-[#10345b] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
-                              title="Buka pratinjau form kuesioner publik di tab baru"
-                            >
-                              <ExternalLink className="h-3 w-3" />
-                              <span>Buka Form</span>
-                            </a>
-                          </>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPublicLink(item.id)}
+                            className="inline-flex h-[32px] items-center gap-1 rounded-[7px] border border-slate-200 bg-white px-2.5 text-[11.5px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          >
+                            <Link2 className="h-3 w-3 text-[#087f80]" />
+                            <span>
+                              {copiedId === item.id ? "Disalin" : "Salin Link"}
+                            </span>
+                          </button>
                         )}
 
                         <button
                           type="button"
                           onClick={() => handleExportCsv(item)}
-                          className="inline-flex h-[34px] items-center gap-1 rounded-[7px] border border-[#e1e8f0] bg-[#f8fafc] px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          className="inline-flex h-[32px] items-center gap-1 rounded-[7px] border border-slate-200 bg-white px-2.5 text-[11.5px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                         >
-                          <Download className="h-3 w-3 text-[#1557b0]" />
+                          <Download className="h-3 w-3" />
                           <span>CSV</span>
                         </button>
                       </div>
@@ -762,10 +690,10 @@ export function AsesmenClient({
                       <button
                         type="button"
                         onClick={() => setManagingAssessment(item)}
-                        className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+                        className="inline-flex h-[32px] items-center gap-1.5 rounded-[7px] bg-[#10345b] px-3 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
                       >
                         <ClipboardList className="h-3.5 w-3.5" />
-                        <span>Buka & Nilai Respons OPD</span>
+                        <span>Respons OPD</span>
                       </button>
                     </>
                   )}
@@ -775,9 +703,8 @@ export function AsesmenClient({
           })}
         </div>
       ) : (
-        <div className="rounded-[12px] border border-[#e1e8f0] bg-white p-10 text-center text-[13px] text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-          Tidak ada kartu paket kuesioner yang sesuai dengan filter pencarian
-          Anda.
+        <div className="rounded-[12px] border border-slate-200/90 bg-white p-10 text-center text-[13px] text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+          Tidak ada kuesioner yang cocok.
         </div>
       )}
 

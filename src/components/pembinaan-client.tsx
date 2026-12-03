@@ -1,12 +1,10 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CalendarDays,
   Building2,
-  CircleCheck,
   Download,
   List,
   Search,
@@ -455,38 +453,21 @@ export function PembinaanClient({
   }, [calendarYear, calendarMonth, filtered]);
 
   return (
-    <div
-      className="mx-auto max-w-[1160px] space-y-6"
-      data-node-id="4:3134"
-    >
-      {/* Judul halaman (Figma 4:3190) */}
-      <div
-        className="flex flex-wrap items-end justify-between gap-4"
-        data-node-id="4:3190"
-      >
-        <div className="max-w-3xl" data-node-id="4:3191">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#087f80] dark:text-teal-400">
-            AGENDA PEMBINAAN STATISTIK SEKTORAL
-          </p>
-          <h1 className="mt-1 text-[26px] font-bold tracking-tight text-[#142b45] dark:text-white">
-            Jadwal Pembinaan dan Kegiatan Sektoral
-          </h1>
-          <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-400">
-            Jadwal pendampingan teknis, klinik metadata INDAH, pengajuan
-            rekomendasi Romantik, dan evaluasi bukti dukung EPSS bersama BPS
-            Kabupaten Berau.
-          </p>
-        </div>
+    <div className="mx-auto max-w-[1160px] space-y-5">
+      {/* Header 1 Baris */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
+          Jadwal Pembinaan
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-[#e1e8f0] bg-white px-4 text-[13px] font-semibold text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            data-node-id="4:3195"
+            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
-            <Download className="h-4 w-4 text-[#1557b0]" />
-            <span>Unduh Jadwal</span>
+            <Download className="h-3.5 w-3.5 text-slate-500" />
+            <span>Ekspor CSV</span>
           </button>
 
           {canManage && (
@@ -498,115 +479,118 @@ export function PembinaanClient({
                   setExcelFeedback(null);
                   setShowExcelModal(true);
                 }}
-                className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-emerald-600/30 bg-emerald-50 px-4 text-[13px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
               >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
                 <span>Impor Excel</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowCreateModal(true)}
-                className="inline-flex h-[42px] items-center gap-2 rounded-[8px] bg-[#10345b] px-4 text-[13px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
               >
                 <Plus className="h-4 w-4" />
-                <span>Tambah Agenda</span>
+                <span>Agenda</span>
               </button>
             </>
           )}
         </div>
       </div>
 
-      {/* Ringkasan bulan (Figma 4:3198) */}
-      <div
-        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
-        data-node-id="4:3198"
-      >
-        <div
-          className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          data-node-id="4:3199"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
-              Agenda Terjadwal
-            </span>
-            <CalendarDays className="h-5 w-5 text-[#1557b0]" />
-          </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#142b45] dark:text-white">
+      {/* Ringkasan Angka Ringkas */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Terjadwal
+          </p>
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
             {scheduledCount}
           </p>
-          <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
-            Kegiatan pendampingan aktif periode berjalan
-          </p>
         </div>
 
-        <div
-          className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          data-node-id="4:3205"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
-              OPD Lokus Terlibat
-            </span>
-            <Building2 className="h-5 w-5 text-[#087f80]" />
-          </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#142b45] dark:text-white">
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            OPD Terlibat
+          </p>
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
             {uniqueOpdCount || opds.length}
           </p>
-          <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
-            Perangkat daerah binaan di Kabupaten Berau
-          </p>
         </div>
 
-        <div
-          className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          data-node-id="4:3211"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium text-slate-500 dark:text-slate-400">
-              Kegiatan Terlaksana
-            </span>
-            <CircleCheck className="h-5 w-5 text-emerald-600" />
-          </div>
-          <p className="mt-3 text-[32px] font-bold leading-none text-[#142b45] dark:text-white">
-            {completedCount}
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Selesai
           </p>
-          <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">
-            Berita acara & notula pembinaan terdokumentasi
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
+            {completedCount}
           </p>
         </div>
       </div>
 
-      {/* Daftar kegiatan (Figma 4:3217) */}
-      <div
-        className="rounded-[12px] border border-[#e1e8f0] bg-white dark:border-slate-800 dark:bg-slate-900"
-        data-node-id="4:3217"
-      >
-        {/* Judul daftar & Mode tampilan (4:3218) */}
-        <div
-          className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e1e8f0] p-5 dark:border-slate-800"
-          data-node-id="4:3218"
-        >
-          <div className="flex items-center gap-2.5" data-node-id="4:3219">
-            <h2 className="text-[17px] font-bold text-[#142b45] dark:text-white">
-              Daftar Kegiatan Pembinaan
-            </h2>
-            <Badge variant="secondary">{filtered.length} kegiatan</Badge>
+      {/* Daftar / Kalender Kegiatan */}
+      <div className="overflow-hidden rounded-[12px] border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+        {/* Toolbar Filter & Mode Tampilan */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/90 p-3.5 dark:border-slate-800">
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1 max-w-[260px]">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari agenda..."
+                className="h-[36px] w-full rounded-[8px] border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-[12.5px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <select
+              value={selectedOpd}
+              onChange={(e) => setSelectedOpd(e.target.value)}
+              className="h-[36px] max-w-[190px] rounded-[8px] border border-slate-200 bg-slate-50/70 px-2.5 text-[12.5px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            >
+              <option value="ALL">Semua OPD</option>
+              <option value="UMUM">Gabungan OPD</option>
+              {opds.map((opd) => (
+                <option key={opd.id} value={opd.id}>
+                  {opd.shortName}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={selectedTopic}
+              onChange={(e) => setSelectedTopic(e.target.value)}
+              className="h-[36px] max-w-[175px] rounded-[8px] border border-slate-200 bg-slate-50/70 px-2.5 text-[12.5px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            >
+              <option value="ALL">Semua Domain</option>
+              <option value="Domain 1">Domain 1</option>
+              <option value="Domain 2">Domain 2</option>
+              <option value="Domain 3">Domain 3</option>
+              <option value="Domain 4">Domain 4</option>
+              <option value="Domain 5">Domain 5</option>
+            </select>
+
+            <select
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="h-[36px] rounded-[8px] border border-slate-200 bg-slate-50/70 px-2.5 text-[12.5px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            >
+              <option value="ALL">Semua Status</option>
+              <option value="TERJADWAL">Terjadwal</option>
+              <option value="SELESAI">Selesai</option>
+            </select>
           </div>
 
-          <div
-            className="inline-flex rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] p-1 dark:border-slate-700 dark:bg-slate-800"
-            data-node-id="4:3223"
-          >
+          <div className="inline-flex rounded-[8px] border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
             <button
               type="button"
               onClick={() => setViewMode("list")}
-              className={`inline-flex h-[30px] items-center gap-1.5 rounded-[6px] px-3 text-[12px] font-semibold transition ${
+              className={`inline-flex h-[30px] items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition ${
                 viewMode === "list"
-                  ? "bg-white text-[#10345b] shadow-xs dark:bg-slate-700 dark:text-white"
-                  : "text-slate-600 hover:text-[#142b45] dark:text-slate-400"
+                  ? "bg-white text-[#142b45] shadow-2xs dark:bg-slate-700 dark:text-white"
+                  : "text-slate-500 hover:text-[#142b45] dark:text-slate-400"
               }`}
-              data-node-id="4:3224"
             >
               <List className="h-3.5 w-3.5" />
               <span>Daftar</span>
@@ -614,74 +598,16 @@ export function PembinaanClient({
             <button
               type="button"
               onClick={() => setViewMode("calendar")}
-              className={`inline-flex h-[30px] items-center gap-1.5 rounded-[6px] px-3 text-[12px] font-semibold transition ${
+              className={`inline-flex h-[30px] items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition ${
                 viewMode === "calendar"
-                  ? "bg-white text-[#10345b] shadow-xs dark:bg-slate-700 dark:text-white"
-                  : "text-slate-600 hover:text-[#142b45] dark:text-slate-400"
+                  ? "bg-white text-[#142b45] shadow-2xs dark:bg-slate-700 dark:text-white"
+                  : "text-slate-500 hover:text-[#142b45] dark:text-slate-400"
               }`}
-              data-node-id="4:3227"
             >
               <CalendarDays className="h-3.5 w-3.5" />
               <span>Kalender</span>
             </button>
           </div>
-        </div>
-
-        {/* Filter agenda (4:3229) */}
-        <div
-          className="grid grid-cols-1 gap-3 border-b border-[#e1e8f0] bg-[#f8fafc]/60 p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-800/30"
-          data-node-id="4:3229"
-        >
-          <div className="relative" data-node-id="4:3230">
-            <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari kegiatan, topik, atau lokasi..."
-              className="h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white pl-10 pr-3 text-[13px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            />
-          </div>
-
-          <select
-            value={selectedOpd}
-            onChange={(e) => setSelectedOpd(e.target.value)}
-            className="h-[40px] rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[13px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            data-node-id="4:3233"
-          >
-            <option value="ALL">Semua Instansi OPD</option>
-            <option value="UMUM">Kegiatan Gabungan Seluruh OPD</option>
-            {opds.map((opd) => (
-              <option key={opd.id} value={opd.id}>
-                {opd.shortName} — {opd.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={selectedTopic}
-            onChange={(e) => setSelectedTopic(e.target.value)}
-            className="h-[40px] rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[13px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            data-node-id="4:3236"
-          >
-            <option value="ALL">Semua Topik Domain EPSS</option>
-            <option value="Domain 1">Domain 1 — Prinsip SDI</option>
-            <option value="Domain 2">Domain 2 — Kualitas Data</option>
-            <option value="Domain 3">Domain 3 — Proses Bisnis</option>
-            <option value="Domain 4">Domain 4 — Kelembagaan</option>
-            <option value="Domain 5">Domain 5 — Sistem Statistik Nasional</option>
-          </select>
-
-          <select
-            value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
-            className="h-[40px] rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[13px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-            data-node-id="4:3239"
-          >
-            <option value="ALL">Semua Status Kegiatan</option>
-            <option value="TERJADWAL">Terjadwal</option>
-            <option value="SELESAI">Selesai</option>
-          </select>
         </div>
 
         {/* List View vs Interactive Calendar View */}
@@ -968,68 +894,6 @@ export function PembinaanClient({
         )}
       </div>
 
-      {/* Pendukung agenda (Figma 4:3358) */}
-      <div
-        className="grid grid-cols-1 gap-4 lg:grid-cols-2"
-        data-node-id="4:3358"
-      >
-        {/* Agenda terdekat OPD (4:3359) */}
-        {nearestSchedule && (
-          <div
-            className="flex items-center gap-4 rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-            data-node-id="4:3359"
-          >
-            <div
-              className="flex h-[68px] w-[64px] shrink-0 flex-col items-center justify-center rounded-[10px] bg-[#10345b] text-white"
-              data-node-id="4:3360"
-            >
-              <span className="text-[10px] font-semibold text-[#90dfd7]">
-                {getDayNameId(nearestSchedule.date).slice(0, 3).toUpperCase()}
-              </span>
-              <span className="text-[20px] font-bold leading-none">
-                {new Date(nearestSchedule.date).getUTCDate()}
-              </span>
-              <span className="mt-0.5 text-[10px] uppercase text-[#90dfd7]">
-                {MONTH_SHORT_ID[new Date(nearestSchedule.date).getUTCMonth()] ||
-                  "NOV"}
-              </span>
-            </div>
-            <div className="min-w-0 flex-1" data-node-id="4:3363">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#087f80] dark:text-teal-400">
-                AGENDA PEMBINAAN TERDEKAT
-              </p>
-              <h3 className="mt-0.5 truncate text-[15px] font-bold text-[#142b45] dark:text-white">
-                {nearestSchedule.title}
-              </h3>
-              <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
-                {nearestSchedule.startTime} – {nearestSchedule.endTime} ·{" "}
-                {nearestSchedule.location}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Persiapan kegiatan (4:3367) */}
-        <div
-          className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
-          data-node-id="4:3367"
-        >
-          <h3 className="text-[15px] font-bold text-[#142b45] dark:text-white">
-            Persiapan Sebelum Mengikuti Pembinaan
-          </h3>
-          <p className="mt-1 text-[13px] text-slate-600 dark:text-slate-400">
-            Pastikan Operator OPD membawa KAK/TOR 2 kegiatan statistik sektoral,
-            draf SOP internal, serta akses akun INDAH dan Romantik BPS.
-          </p>
-          <Link
-            href="/dashboard/materi"
-            className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#1557b0] hover:underline dark:text-blue-400"
-          >
-            <span>Unduh bahan & template persiapan →</span>
-          </Link>
-        </div>
-      </div>
-
       {/* Modal Detail Kegiatan */}
       {detailItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
@@ -1296,23 +1160,16 @@ export function PembinaanClient({
       {showExcelModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
           <div className="w-full max-w-lg rounded-[12px] border border-[#e1e8f0] bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-start justify-between gap-3 border-b border-[#e1e8f0] pb-4 dark:border-slate-800">
-              <div>
-                <Badge variant="teal">Impor Massal Excel (.xlsx)</Badge>
-                <h3 className="mt-1.5 text-[18px] font-bold text-[#142b45] dark:text-white">
-                  Unggah Jadwal Pembinaan dengan Template Excel
-                </h3>
-                <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
-                  Masukkan banyak agenda pembinaan sekaligus menggunakan format
-                  lembar kerja resmi SIGAP BERAU.
-                </p>
-              </div>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3.5 dark:border-slate-800">
+              <h3 className="text-[16px] font-semibold text-[#142b45] dark:text-white">
+                Impor Jadwal (Excel)
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowExcelModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -1329,34 +1186,24 @@ export function PembinaanClient({
             )}
 
             <div className="mt-4 space-y-4 text-[13px]">
-              {/* Langkah 1: Unduh Template Excel */}
-              <div className="rounded-[10px] border border-[#e1e8f0] bg-[#f8fafc] p-4 dark:border-slate-800 dark:bg-slate-800/50">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-[#142b45] dark:text-white">
-                      1. Unduh Template Excel Resmi
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
-                      Berisi kolom jadwal baku dan lembar referensi daftar
-                      singkatan OPD Kabupaten Berau.
-                    </p>
-                  </div>
-                  <a
-                    href="/api/pembinaan?template=1"
-                    download="Template_Jadwal_Pembinaan_SIGAP_Berau.xlsx"
-                    className="inline-flex h-[36px] shrink-0 items-center gap-1.5 rounded-[8px] border border-emerald-600 bg-white px-3.5 text-[12px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-300"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>Unduh Template (.xlsx)</span>
-                  </a>
-                </div>
+              <div className="flex items-center justify-between gap-3 rounded-[8px] border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-slate-800 dark:bg-slate-800/50">
+                <span className="text-[12.5px] font-medium text-[#142b45] dark:text-slate-200">
+                  Template kolom jadwal & daftar OPD
+                </span>
+                <a
+                  href="/api/pembinaan?template=1"
+                  download="Template_Jadwal_Pembinaan_SIGAP_Berau.xlsx"
+                  className="inline-flex h-[32px] shrink-0 items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-[12px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Unduh Template</span>
+                </a>
               </div>
 
-              {/* Langkah 2: Unggah File Excel yang Sudah Diisi */}
               <form onSubmit={handleImportExcelSubmit} className="space-y-4">
                 <div>
-                  <label className="block font-bold text-[#142b45] dark:text-white">
-                    2. Pilih Berkas Excel yang Telah Diisi (.xlsx / .xls / .csv)
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Berkas Excel (.xlsx, .xls, .csv)
                   </label>
                   <input
                     type="file"
@@ -1364,29 +1211,25 @@ export function PembinaanClient({
                     onChange={(e) =>
                       setExcelFile(e.target.files?.[0] || null)
                     }
-                    className="mt-1.5 block w-full rounded-[8px] border border-dashed border-[#1557b0] bg-[#ebf3ff]/30 p-2.5 text-[12px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[12px] file:font-semibold file:text-white hover:file:bg-[#142b45] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    className="mt-1.5 block w-full rounded-[8px] border border-dashed border-slate-300 bg-slate-50/70 p-2 text-[12px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 border-t border-[#e1e8f0] pt-3 dark:border-slate-800">
+                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => setShowExcelModal(false)}
-                    className="h-[38px] rounded-[8px] border border-[#e1e8f0] px-4 text-[12px] font-semibold"
+                    className="h-[36px] rounded-lg px-4 text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
-                    Tutup
+                    Batal
                   </button>
                   <button
                     type="submit"
                     disabled={importingExcel || !excelFile}
-                    className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] bg-[#087f80] px-5 text-[12px] font-semibold text-white hover:bg-[#066667] disabled:opacity-50"
+                    className="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-[#10345b] px-4 text-[12.5px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50"
                   >
                     <Upload className="h-3.5 w-3.5" />
-                    <span>
-                      {importingExcel
-                        ? "Mengimpor Jadwal..."
-                        : "Unggah & Impor Jadwal"}
-                    </span>
+                    <span>{importingExcel ? "Mengimpor..." : "Impor"}</span>
                   </button>
                 </div>
               </form>

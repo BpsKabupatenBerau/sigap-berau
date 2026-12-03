@@ -3,13 +3,9 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import {
-  Users,
   UserPlus,
   UserCheck,
-  ShieldCheck,
-  Building2,
   Search,
-  RotateCcw,
   X,
   CheckCircle2,
   AlertCircle,
@@ -292,35 +288,14 @@ export function UsersClient({
   }
 
   return (
-    <div className="mx-auto max-w-[1160px] space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#087f80] dark:text-teal-400">
-            MANAJEMEN HAK AKSES & IMPERSONASI SUPERADMIN
-          </p>
-          <h1 className="mt-1 text-[26px] font-bold tracking-tight text-[#142b45] dark:text-white">
-            Manajemen Akun Pengguna & Peran (RBAC)
-          </h1>
-          <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-400">
-            Kelola akun <strong>Pembina Sektoral (BPS)</strong> dan{" "}
-            <strong>Operator OPD</strong>, impor massal via Excel, reset kata
-            sandi, serta jalankan fitur <strong>Impersonasi</strong>.
-          </p>
-        </div>
+    <div className="mx-auto max-w-[1160px] space-y-5">
+      {/* Header 1 Baris */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
+          Pengguna
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {isImpersonating && (
-            <button
-              type="button"
-              onClick={() => handleImpersonate("STOP")}
-              className="inline-flex h-[42px] items-center gap-2 rounded-[8px] bg-amber-500 px-4 text-[13px] font-semibold text-slate-950 hover:bg-amber-400"
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>Hentikan Impersonasi</span>
-            </button>
-          )}
-
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -328,67 +303,52 @@ export function UsersClient({
               setExcelFeedback(null);
               setShowExcelModal(true);
             }}
-            className="inline-flex h-[42px] items-center gap-2 rounded-[8px] border border-emerald-600/30 bg-emerald-50 px-4 text-[13px] font-semibold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
             <span>Impor Excel</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex h-[42px] items-center gap-2 rounded-[8px] bg-[#10345b] px-4 text-[13px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
           >
-            <UserPlus className="h-4 w-4" />
-            <span>Tambah Akun Pengguna</span>
+            <UserPlus className="h-3.5 w-3.5" />
+            <span>Pengguna</span>
           </button>
         </div>
       </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium text-slate-500">
-              Total Akun Terdaftar
-            </span>
-            <Users className="h-5 w-5 text-[#1557b0]" />
-          </div>
-          <p className="mt-3 text-[30px] font-bold text-[#142b45] dark:text-white">
-            {users.length} Pengguna
+      {/* Ringkasan Angka Ringkas */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Total Akun
           </p>
-          <p className="mt-1 text-[12px] text-slate-500">
-            Seluruh akun dilindungi enkripsi PBKDF2-SHA512
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
+            {users.length}
           </p>
         </div>
 
-        <div className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium text-slate-500">
-              Pembina Sektoral BPS
-            </span>
-            <ShieldCheck className="h-5 w-5 text-[#087f80]" />
-          </div>
-          <p className="mt-3 text-[30px] font-bold text-[#142b45] dark:text-white">
-            {users.filter((u) => u.role === "PEMBINA_SEKTORAL").length} Pembina
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Pembina BPS
           </p>
-          <p className="mt-1 text-[12px] text-slate-500">
-            Penilai Tingkat Kematangan & Reviu EPSS
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
+            {users.filter((u) => u.role === "PEMBINA_SEKTORAL").length}
           </p>
         </div>
 
-        <div className="rounded-[12px] border border-[#e1e8f0] bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex items-center justify-between">
-            <span className="text-[13px] font-medium text-slate-500">
-              Operator Perangkat Daerah
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="text-slate-500 dark:text-slate-400">
+              Operator OPD
             </span>
-            <Building2 className="h-5 w-5 text-[#1557b0]" />
+            <span className="text-slate-400">{opds.length} OPD</span>
           </div>
-          <p className="mt-3 text-[30px] font-bold text-[#142b45] dark:text-white">
-            {users.filter((u) => u.role === "OPERATOR_OPD").length} Operator OPD
-          </p>
-          <p className="mt-1 text-[12px] text-slate-500">
-            Tersebar pada {opds.length} OPD Kabupaten Berau
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
+            {users.filter((u) => u.role === "OPERATOR_OPD").length}
           </p>
         </div>
       </div>
@@ -569,24 +529,29 @@ export function UsersClient({
 
       {/* Modal 1: Reset Kata Sandi Pengguna */}
       {resetTargetUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-md rounded-[12px] border border-[#e1e8f0] bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-start justify-between gap-3 border-b border-[#e1e8f0] pb-3.5 dark:border-slate-800">
-              <div>
-                <Badge variant="default">Reset Kata Sandi</Badge>
-                <h3 className="mt-1 text-[17px] font-bold text-[#142b45] dark:text-white">
-                  {resetTargetUser.name}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          onClick={() => setResetTargetUser(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-[12px] border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div className="min-w-0">
+                <h3 className="truncate text-[15.5px] font-semibold text-[#142b45] dark:text-white">
+                  Reset Kata Sandi
                 </h3>
-                <p className="text-[12px] text-slate-500">
-                  {resetTargetUser.email}
+                <p className="truncate text-[12px] text-slate-500">
+                  {resetTargetUser.name} · {resetTargetUser.email}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setResetTargetUser(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -607,41 +572,33 @@ export function UsersClient({
               className="mt-4 space-y-4 text-[13px]"
             >
               <div>
-                <label className="block font-semibold text-[#142b45] dark:text-slate-200">
-                  Kata Sandi Baru (Minimal 6 Karakter)
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Kata sandi baru (min. 6 karakter)
                 </label>
                 <input
                   type="text"
                   required
                   value={newResetPassword}
                   onChange={(e) => setNewResetPassword(e.target.value)}
-                  placeholder="Contoh: sigap2026"
-                  className="mt-1.5 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] px-3 font-mono text-[13px] dark:border-slate-700 dark:bg-slate-800"
+                  className="mt-1.5 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 font-mono text-[13px] dark:border-slate-700 dark:bg-slate-800"
                 />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Kata sandi akan langsung dienkripsi dengan PBKDF2-SHA512.
-                </p>
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-[#e1e8f0] pt-3 dark:border-slate-800">
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setResetTargetUser(null)}
-                  className="h-[38px] rounded-[8px] border border-[#e1e8f0] px-4 text-[12px] font-semibold"
+                  className="h-[36px] rounded-lg px-4 text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
-                  Tutup
+                  Batal
                 </button>
                 <button
                   type="submit"
                   disabled={resettingPassword}
-                  className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-4 text-[12px] font-semibold text-white hover:bg-[#142b45]"
+                  className="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-[#10345b] px-4 text-[12.5px] font-semibold text-white hover:bg-[#142b45]"
                 >
                   <KeyRound className="h-3.5 w-3.5" />
-                  <span>
-                    {resettingPassword
-                      ? "Menyimpan..."
-                      : "Simpan Kata Sandi Baru"}
-                  </span>
+                  <span>{resettingPassword ? "Menyimpan..." : "Simpan"}</span>
                 </button>
               </div>
             </form>
@@ -651,26 +608,24 @@ export function UsersClient({
 
       {/* Modal 2: Impor Massal Pengguna via Template Excel */}
       {showExcelModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-lg rounded-[12px] border border-[#e1e8f0] bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-start justify-between gap-3 border-b border-[#e1e8f0] pb-4 dark:border-slate-800">
-              <div>
-                <Badge variant="teal">Impor Massal Pengguna (.xlsx)</Badge>
-                <h3 className="mt-1.5 text-[18px] font-bold text-[#142b45] dark:text-white">
-                  Impor Akun Pengguna dengan Template Excel
-                </h3>
-                <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
-                  Tambahkan banyak akun Operator OPD dan Pembina BPS sekaligus.
-                  Jika singkatan OPD belum ada, sistem otomatis membuatkan OPD
-                  baru.
-                </p>
-              </div>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          onClick={() => setShowExcelModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-[12px] border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h3 className="text-[16px] font-semibold text-[#142b45] dark:text-white">
+                Impor Pengguna (Excel)
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowExcelModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -687,60 +642,48 @@ export function UsersClient({
             )}
 
             <div className="mt-4 space-y-4 text-[13px]">
-              <div className="rounded-[10px] border border-[#e1e8f0] bg-[#f8fafc] p-4 dark:border-slate-800 dark:bg-slate-800/50">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-bold text-[#142b45] dark:text-white">
-                      1. Unduh Template Excel Pengguna
-                    </p>
-                    <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
-                      Berisi contoh kolom Nama, Email, NIP, Peran, Singkatan
-                      OPD, dan Kata Sandi Awal.
-                    </p>
-                  </div>
-                  <a
-                    href="/api/users?template=1"
-                    download="Template_Manajemen_Pengguna_SIGAP_Berau.xlsx"
-                    className="inline-flex h-[36px] shrink-0 items-center gap-1.5 rounded-[8px] border border-emerald-600 bg-white px-3.5 text-[12px] font-semibold text-emerald-700 hover:bg-emerald-50 dark:bg-slate-900 dark:text-emerald-300"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>Unduh Template (.xlsx)</span>
-                  </a>
-                </div>
+              <div className="flex items-center justify-between gap-3 rounded-[8px] border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-slate-800 dark:bg-slate-800/50">
+                <span className="text-[12.5px] font-medium text-[#142b45] dark:text-slate-200">
+                  Template kolom pengguna
+                </span>
+                <a
+                  href="/api/users?template=1"
+                  download="Template_Manajemen_Pengguna_SIGAP_Berau.xlsx"
+                  className="inline-flex h-[32px] shrink-0 items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-[12px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Unduh Template</span>
+                </a>
               </div>
 
               <form onSubmit={handleImportExcelSubmit} className="space-y-4">
                 <div>
-                  <label className="block font-bold text-[#142b45] dark:text-white">
-                    2. Pilih Berkas Excel yang Telah Diisi (.xlsx / .xls / .csv)
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Berkas Excel (.xlsx, .xls, .csv)
                   </label>
                   <input
                     type="file"
                     accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
                     onChange={(e) => setExcelFile(e.target.files?.[0] || null)}
-                    className="mt-1.5 block w-full rounded-[8px] border border-dashed border-[#1557b0] bg-[#ebf3ff]/30 p-2.5 text-[12px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[12px] file:font-semibold file:text-white hover:file:bg-[#142b45] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    className="mt-1.5 block w-full rounded-[8px] border border-dashed border-slate-300 bg-slate-50/70 p-2 text-[12px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 border-t border-[#e1e8f0] pt-3 dark:border-slate-800">
+                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => setShowExcelModal(false)}
-                    className="h-[38px] rounded-[8px] border border-[#e1e8f0] px-4 text-[12px] font-semibold"
+                    className="h-[36px] rounded-lg px-4 text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                   >
-                    Tutup
+                    Batal
                   </button>
                   <button
                     type="submit"
                     disabled={importingExcel || !excelFile}
-                    className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] bg-[#087f80] px-5 text-[12px] font-semibold text-white hover:bg-[#066667] disabled:opacity-50"
+                    className="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-[#10345b] px-4 text-[12.5px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50"
                   >
                     <Upload className="h-3.5 w-3.5" />
-                    <span>
-                      {importingExcel
-                        ? "Mengimpor Pengguna..."
-                        : "Unggah & Impor Pengguna"}
-                    </span>
+                    <span>{importingExcel ? "Mengimpor..." : "Impor"}</span>
                   </button>
                 </div>
               </form>

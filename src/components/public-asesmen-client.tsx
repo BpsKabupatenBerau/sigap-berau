@@ -5,15 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Clock,
-  Globe,
   X,
   ArrowLeft,
   Search,
   BookOpen,
   FileDown,
   ExternalLink,
-  Eye,
-  EyeOff,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -100,128 +97,75 @@ export function PublicAsesmenClient({
   ).length;
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] text-[#142b45] dark:bg-slate-950 dark:text-slate-100">
-      {/* Top Navbar Publik */}
-      <header className="sticky top-0 z-30 border-b border-[#e1e8f0] bg-white px-4 py-3.5 sm:px-8 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex max-w-[1160px] flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[#f6f8fb] text-[#142b45] dark:bg-slate-950 dark:text-slate-100">
+      {/* Top Navbar Publik Ringkas */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white px-4 py-3 sm:px-8 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
             <img
-              src="/assets/logo-sigap.jpeg"
-              alt="Logo SIGAP BERAU"
-              width={44}
-              height={44}
-              className="h-11 w-11 rounded-[10px] object-contain bg-white border border-[#e1e8f0]"
+              src="/assets/logo-sigap-emblem.jpg"
+              alt="SIGAP BERAU"
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-full object-cover"
             />
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[16px] font-extrabold tracking-tight text-[#10345b] dark:text-white">
-                  SIGAP <span className="text-[#087f80]">BERAU</span>
-                </span>
-                <Badge variant="teal" className="text-[10px]">
-                  Kuesioner Umum (Tanpa Login)
-                </Badge>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Badan Pusat Statistik Kabupaten Berau · Satu Data Indonesia
-              </p>
-            </div>
+            <span className="text-[15px] font-bold tracking-tight text-[#10345b] dark:text-white">
+              SIGAP <span className="text-[#087f80]">BERAU</span>
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <a
               href={OFFICIAL_KUESIONER_PDF_URL}
               download="Kuesioner_Assessment_Kesiapan_OPD_Statistik_Sektoral_SIGAP_BERAU.pdf"
-              className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] font-semibold text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              <FileDown className="h-3.5 w-3.5 text-[#1557b0]" />
-              <span>Unduh PDF</span>
+              <FileDown className="h-3.5 w-3.5 text-slate-500" />
+              <span className="hidden sm:inline">PDF</span>
             </a>
             <button
               type="button"
               onClick={() => setShowPedomanModal(true)}
-              className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] font-semibold text-[#087f80] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Pedoman Skala 0–3</span>
+              <BookOpen className="h-3.5 w-3.5 text-slate-500" />
+              <span className="hidden sm:inline">Pedoman</span>
             </button>
             <ThemeToggle />
             <Link
               href={canManagePublic ? "/dashboard/asesmen" : "/login"}
-              className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] border border-[#e1e8f0] bg-white px-3.5 text-[12px] font-semibold text-[#10345b] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>
-                {canManagePublic ? "Kembali ke Dashboard" : "Halaman Login"}
-              </span>
+              <span>{canManagePublic ? "Dashboard" : "Masuk"}</span>
             </Link>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-[1160px] px-4 py-8 sm:px-8 space-y-6">
-        {/* Hero Banner */}
-        <div className="rounded-[12px] bg-[#10345b] p-6 text-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="max-w-2xl space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-[#90dfd7]">
-                <Globe className="h-3.5 w-3.5" />
-                <span>
-                  KUESIONER ASSESSMENT PEMAHAMAN DAN KESIAPAN OPD · TAHUN 2026
-                </span>
-              </div>
-              <h1 className="text-[22px] font-bold text-white sm:text-[26px]">
-                Kumpulan Asesmen Kesiapan Statistik Sektoral (Tanpa Login)
-              </h1>
-              <p className="text-[13px] leading-relaxed text-[#acc5df]">
-                Pilih kartu kuesioner di bawah ini untuk membuka formulir
-                lengkap pada <strong>tab baru</strong> tanpa perlu login ke
-                aplikasi. Mencakup {opds.length} Perangkat Daerah Kabupaten
-                Berau.
-              </p>
-            </div>
-
-            <div className="rounded-[10px] border border-white/15 bg-white/10 px-4 py-3 text-center">
-              <p className="text-[11px] font-semibold text-[#90dfd7]">
-                DITAMPILKAN UNTUK UMUM
-              </p>
-              <p className="mt-0.5 text-[26px] font-extrabold text-white">
-                {visiblePublicCount} Paket
-              </p>
-            </div>
+      <main className="mx-auto max-w-[1040px] space-y-5 px-4 py-7 sm:px-8">
+        {/* Header 1 Baris + Pencarian */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
+              Asesmen Kesiapan OPD
+            </h1>
+            <p className="mt-0.5 text-[12.5px] text-slate-500 dark:text-slate-400">
+              {visiblePublicCount} kuesioner tersedia tanpa login · {opds.length} OPD
+            </p>
           </div>
-        </div>
 
-        {/* Info Banner Mode Pengelola (Khusus Pembina/Superadmin yang sedang login) */}
-        {canManagePublic && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-teal-200 bg-teal-50/80 px-4 py-3 text-[12.5px] text-teal-950 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
-            <span className="flex items-center gap-2 font-medium">
-              <Eye className="h-4 w-4 text-[#087f80]" />
-              <span>
-                <strong>Mode Pengelola Pembina/Admin Aktif:</strong> Anda dapat
-                menggunakan <strong>Toggle Tampilkan / Sembunyikan</strong> pada
-                setiap kartu di bawah untuk mengatur kuesioner mana saja yang
-                tampil bagi pengunjung tanpa login.
-              </span>
-            </span>
-          </div>
-        )}
-
-        {/* Search Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#e1e8f0] bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="relative flex-1 min-w-[240px]">
+          <div className="relative w-full sm:w-[260px]">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari judul atau kategori kuesioner assessment..."
-              className="h-[38px] w-full rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] pl-9 pr-3 text-[13px] focus:border-[#1557b0] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+              placeholder="Cari kuesioner..."
+              className="h-[36px] w-full rounded-[8px] border border-slate-200 bg-white pl-9 pr-3 text-[13px] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900"
             />
           </div>
-          <span className="text-[12px] text-slate-500">
-            Menampilkan <strong>{filtered.length}</strong> paket kuesioner
-          </span>
         </div>
 
         {/* Assessment Cards Grid */}
@@ -234,65 +178,36 @@ export function PublicAsesmenClient({
               return (
                 <div
                   key={item.id}
-                  className={`flex flex-col justify-between rounded-[12px] border bg-white p-5 shadow-xs transition dark:bg-slate-900 ${
+                  className={`flex flex-col justify-between rounded-[12px] border bg-white p-5 transition dark:bg-slate-900 ${
                     isPublicVisible
-                      ? "border-[#e1e8f0] hover:border-[#1557b0]/50 dark:border-slate-800"
-                      : "border-dashed border-slate-300 bg-slate-50/70 opacity-85 dark:border-slate-700 dark:bg-slate-900/60"
+                      ? "border-slate-200/90 hover:border-slate-300 dark:border-slate-800"
+                      : "border-dashed border-slate-300 opacity-75 dark:border-slate-700"
                   }`}
                 >
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {isPublicVisible ? (
-                          <Badge
-                            variant="success"
-                            className="inline-flex items-center gap-1"
-                          >
-                            <Globe className="h-3 w-3" />
-                            <span>Ditampilkan (Tanpa Login)</span>
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="inline-flex items-center gap-1 text-slate-500"
-                          >
-                            <EyeOff className="h-3 w-3" />
-                            <span>Disembunyikan dari Umum</span>
-                          </Badge>
-                        )}
-                        <Badge variant="outline">{item.category}</Badge>
-                      </div>
-                      <span className="inline-flex items-center gap-1 text-[12px] text-slate-500">
-                        <Clock className="h-3.5 w-3.5 text-[#087f80]" />
-                        <span>Batas: {formatDateId(item.dueDate)}</span>
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="truncate font-medium text-slate-500 dark:text-slate-400">
+                        {item.category}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-1 text-slate-400">
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>{formatDateId(item.dueDate)}</span>
                       </span>
                     </div>
 
-                    <h2 className="mt-3 text-[17px] font-bold text-[#142b45] dark:text-white">
+                    <h2 className="mt-2.5 text-[16px] font-semibold text-[#142b45] dark:text-white">
                       {item.title}
                     </h2>
-                    <p className="mt-1 line-clamp-2 text-[13px] text-slate-600 dark:text-slate-400">
-                      {item.description}
+
+                    <p className="mt-1.5 text-[12.5px] text-slate-500 dark:text-slate-400">
+                      {item.questions.length} butir ·{" "}
+                      {item.targetOpdShortName || "Seluruh OPD"}
                     </p>
 
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-slate-500">
-                      <span className="font-semibold text-[#10345b] dark:text-blue-300">
-                        {item.questions.length} Butir Pertanyaan
-                      </span>
-                      <span>·</span>
-                      <span>
-                        Sasaran:{" "}
-                        <strong>
-                          {item.targetOpdShortName || "Seluruh OPD Kab. Berau"}
-                        </strong>
-                      </span>
-                    </div>
-
-                    {/* Toggle Tampilkan / Sembunyikan di Halaman Tanpa Login (Khusus Admin/Pembina) */}
                     {canManagePublic && (
-                      <div className="mt-3.5 flex items-center justify-between gap-3 rounded-lg border border-[#e1e8f0] bg-[#f8fafc] px-3 py-2 dark:border-slate-700 dark:bg-slate-800/60">
-                        <span className="text-[12px] font-semibold text-[#142b45] dark:text-slate-200">
-                          Tampilkan di halaman tanpa login
+                      <div className="mt-4 flex items-center justify-between gap-3 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/50">
+                        <span className="text-[12px] font-medium text-[#142b45] dark:text-slate-200">
+                          Tampil tanpa login
                         </span>
                         <button
                           type="button"
@@ -300,16 +215,16 @@ export function PublicAsesmenClient({
                           aria-checked={isPublicVisible}
                           disabled={togglingId === item.id}
                           onClick={() => handleTogglePublic(item)}
-                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none disabled:opacity-60 ${
+                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:opacity-60 ${
                             isPublicVisible
                               ? "bg-[#087f80]"
                               : "bg-slate-300 dark:bg-slate-600"
                           }`}
                         >
                           <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                            className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
                               isPublicVisible
-                                ? "translate-x-6"
+                                ? "translate-x-4.5"
                                 : "translate-x-1"
                             }`}
                           />
@@ -318,18 +233,15 @@ export function PublicAsesmenClient({
                     )}
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[#e1e8f0] pt-3.5 dark:border-slate-800">
-                    <span className="text-[12px] font-medium text-emerald-700 dark:text-emerald-400">
-                      ✓ Terbuka di Tab Baru
-                    </span>
+                  <div className="mt-4 flex items-center justify-end border-t border-slate-100 pt-3.5 dark:border-slate-800">
                     <a
                       href={`/asesmen-publik/${item.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-[38px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-4 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+                      className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-4 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
                     >
-                      <span>Buka Form Kuesioner</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Buka Form</span>
+                      <ExternalLink className="h-3.5 w-3.5 opacity-80" />
                     </a>
                   </div>
                 </div>
@@ -337,9 +249,8 @@ export function PublicAsesmenClient({
             })}
           </div>
         ) : (
-          <div className="rounded-[12px] border border-[#e1e8f0] bg-white p-10 text-center text-[13px] text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-            Belum ada paket kuesioner yang ditampilkan untuk akses umum tanpa
-            login saat ini.
+          <div className="rounded-[12px] border border-slate-200/90 bg-white p-10 text-center text-[13px] text-slate-500 dark:border-slate-800 dark:bg-slate-900">
+            Belum ada kuesioner tersedia.
           </div>
         )}
       </main>
