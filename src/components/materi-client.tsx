@@ -7,19 +7,19 @@ import {
   FileText,
   FileSpreadsheet,
   Presentation,
-  Files,
+  FileArchive,
   Folder,
-  FolderOpen,
   Download,
   Eye,
   Plus,
   Trash2,
   X,
-  BookOpen,
-  Scale,
-  GraduationCap,
+  ChevronRight,
+  LayoutList,
+  LayoutGrid,
+  ArrowUpDown,
+  Upload,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import {
   PdfViewerModal,
   ViewableDocument,
@@ -46,36 +46,24 @@ export type FolderKey = "Modul Pembinaan" | "Panduan EPSS" | "Regulasi";
 interface FolderDefinition {
   key: FolderKey;
   title: string;
-  subtitle: string;
-  accentColor: string;
-  iconBg: string;
-  icon: React.ComponentType<{ className?: string }>;
+  iconColor: string;
 }
 
 const FOLDERS: FolderDefinition[] = [
   {
     key: "Modul Pembinaan",
     title: "Modul Pembinaan",
-    subtitle: "Materi sosialisasi, modul bimbingan teknis, template SOP, dan instrumen metadata",
-    accentColor: "text-[#1557b0] dark:text-blue-400",
-    iconBg: "bg-[#ebf3ff] text-[#1557b0] dark:bg-blue-950/70 dark:text-blue-300",
-    icon: GraduationCap,
+    iconColor: "text-[#1557b0] dark:text-blue-400",
   },
   {
     key: "Panduan EPSS",
     title: "Panduan EPSS",
-    subtitle: "Petunjuk teknis penilaian 38 indikator, spesifikasi bukti dukung, dan contoh paket bukti",
-    accentColor: "text-[#087f80] dark:text-teal-400",
-    iconBg: "bg-teal-50 text-[#087f80] dark:bg-teal-950/70 dark:text-teal-300",
-    icon: BookOpen,
+    iconColor: "text-[#087f80] dark:text-teal-400",
   },
   {
     key: "Regulasi",
     title: "Regulasi",
-    subtitle: "Peraturan BPS, Perpres/Perbup Satu Data Indonesia, dan SK penyelenggaraan statistik",
-    accentColor: "text-amber-700 dark:text-amber-400",
-    iconBg: "bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300",
-    icon: Scale,
+    iconColor: "text-amber-600 dark:text-amber-400",
   },
 ];
 
@@ -90,6 +78,36 @@ export function resolveFolderKey(rawCategory: string): FolderKey {
   return "Modul Pembinaan";
 }
 
+function renderFileIcon(fmt: string, sizeClass = "h-[18px] w-[18px]") {
+  switch (fmt.toUpperCase()) {
+    case "XLSX":
+      return <FileSpreadsheet className={`${sizeClass} text-emerald-600`} />;
+    case "PPTX":
+      return <Presentation className={`${sizeClass} text-amber-600`} />;
+    case "ZIP":
+      return <FileArchive className={`${sizeClass} text-slate-600`} />;
+    case "PDF":
+      return <FileText className={`${sizeClass} text-rose-600`} />;
+    default:
+      return <FileText className={`${sizeClass} text-[#1557b0]`} />;
+  }
+}
+
+function getFormatTint(fmt: string) {
+  switch (fmt.toUpperCase()) {
+    case "XLSX":
+      return "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300";
+    case "PPTX":
+      return "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300";
+    case "PDF":
+      return "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300";
+    case "ZIP":
+      return "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300";
+    default:
+      return "bg-blue-50 text-[#1557b0] dark:bg-blue-950/50 dark:text-blue-300";
+  }
+}
+
 export function MateriClient({
   materials,
   canManage,
@@ -98,8 +116,11 @@ export function MateriClient({
   canManage: boolean;
 }) {
   const router = useRouter();
-  const [activeFolder, setActiveFolder] =
-    React.useState<FolderKey>("Modul Pembinaan");
+  const [currentFolder, setCurrentFolder] = React.useState<FolderKey | null>(
+    null
+  );
+  const [viewMode, setViewMode] = React.useState<"list" | "grid">("list");
+  const [sortAsc, setSortAsc] = React.useState(true);
   const [search, setSearch] = React.useState("");
   const [previewDoc, setPreviewDoc] = React.useState<ViewableDocument | null>(
     null
@@ -107,18 +128,17 @@ export function MateriClient({
   const [showAddModal, setShowAddModal] = React.useState(false);
   const [deletingId, setDeletingId] = React.useState<string | null>(null);
 
-  // Add Material Form State
+  // Upload modal state
   const [title, setTitle] = React.useState("");
   const [folderCategory, setFolderCategory] =
     React.useState<FolderKey>("Modul Pembinaan");
   const [format, setFormat] = React.useState("PDF");
-  const [fileSize, setFileSize] = React.useState("2,0 MB");
+  const [fileSize, setFileSize] = React.useState("1,0 MB");
   const [description, setDescription] = React.useState("");
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
-  // Group materials by the 3 folders
   const folderCounts = React.useMemo(() => {
     const counts: Record<FolderKey, number> = {
       "Modul Pembinaan": 0,
@@ -126,35 +146,39 @@ export function MateriClient({
       Regulasi: 0,
     };
     for (const item of materials) {
-      const fKey = resolveFolderKey(item.category);
-      counts[fKey] += 1;
+      counts[resolveFolderKey(item.category)] += 1;
     }
     return counts;
   }, [materials]);
 
-  // Materials inside the currently selected folder (or matching search)
   const displayedMaterials = React.useMemo(() => {
-    return materials.filter((item) => {
+    const q = search.trim().toLowerCase();
+    const filtered = materials.filter((item) => {
       const itemFolder = resolveFolderKey(item.category);
-      const matchFolder = itemFolder === activeFolder;
-      const q = search.trim().toLowerCase();
+      const matchFolder = currentFolder ? itemFolder === currentFolder : true;
       const matchSearch =
         !q ||
         item.title.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        item.format.toLowerCase().includes(q);
-
+        item.format.toLowerCase().includes(q) ||
+        itemFolder.toLowerCase().includes(q) ||
+        item.author.toLowerCase().includes(q);
       return matchFolder && matchSearch;
     });
-  }, [materials, activeFolder, search]);
 
-  function openAddModalForFolder(targetFolder: FolderKey) {
-    setFolderCategory(targetFolder);
+    return [...filtered].sort((a, b) =>
+      sortAsc
+        ? a.title.localeCompare(b.title, "id")
+        : b.title.localeCompare(a.title, "id")
+    );
+  }, [materials, currentFolder, search, sortAsc]);
+
+  function openAddModal() {
+    setFolderCategory(currentFolder || "Modul Pembinaan");
     setTitle("");
     setDescription("");
     setSelectedFile(null);
     setFormat("PDF");
-    setFileSize("2,0 MB");
+    setFileSize("1,0 MB");
     setErrorMsg(null);
     setShowAddModal(true);
   }
@@ -199,11 +223,10 @@ export function MateriClient({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setErrorMsg(data.error || "Gagal menyimpan materi.");
+        setErrorMsg(data.error || "Gagal mengunggah berkas.");
         return;
       }
 
-      setActiveFolder(folderCategory);
       setShowAddModal(false);
       setTitle("");
       setDescription("");
@@ -215,7 +238,7 @@ export function MateriClient({
   }
 
   async function handleDeleteMaterial(id: string, matTitle: string) {
-    if (!window.confirm(`Hapus materi "${matTitle}" dari folder ini?`)) {
+    if (!window.confirm(`Hapus "${matTitle}"?`)) {
       return;
     }
     setDeletingId(id);
@@ -231,316 +254,402 @@ export function MateriClient({
     }
   }
 
-  function renderFormatIcon(fmt: string) {
-    switch (fmt.toUpperCase()) {
-      case "XLSX":
-        return <FileSpreadsheet className="h-5 w-5 text-emerald-600" />;
-      case "PPTX":
-        return <Presentation className="h-5 w-5 text-amber-600" />;
-      case "ZIP":
-        return <Files className="h-5 w-5 text-[#087f80]" />;
-      default:
-        return <FileText className="h-5 w-5 text-[#1557b0]" />;
-    }
-  }
-
-  const currentFolderDef =
-    FOLDERS.find((f) => f.key === activeFolder) || FOLDERS[0];
+  const showFolderGrid = !currentFolder && !search.trim();
 
   return (
-    <div className="mx-auto max-w-[1160px] space-y-6">
-      {/* Header Halaman */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-2xl">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#087f80] dark:text-teal-400">
-            PUSTAKA RUJUKAN STATISTIK SEKTORAL
-          </p>
-          <h1 className="mt-1 text-[26px] font-bold tracking-tight text-[#142b45] dark:text-white">
-            Kumpulan Materi Pembinaan
-          </h1>
-          <p className="mt-1 text-[14px] text-slate-600 dark:text-slate-400">
-            Pilih salah satu dari 3 folder utama di bawah ini untuk mengakses atau
-            mengunggah berkas Modul Pembinaan, Panduan EPSS, dan Regulasi.
-          </p>
-        </div>
-
-        {canManage && (
+    <div className="mx-auto max-w-[1160px] space-y-5">
+      {/* Toolbar ala Google Drive: Breadcrumb + Search + View Switcher + Unggah */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex items-center gap-1 text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white"
+        >
           <button
             type="button"
-            onClick={() => openAddModalForFolder(activeFolder)}
-            className="inline-flex h-[42px] items-center gap-2 rounded-[8px] bg-[#10345b] px-4 text-[13px] font-semibold text-white transition hover:bg-[#142b45] dark:bg-[#1557b0]"
+            onClick={() => {
+              setCurrentFolder(null);
+              setSearch("");
+            }}
+            className={`rounded-lg px-2 py-1 transition hover:bg-slate-200/70 dark:hover:bg-slate-800 ${
+              currentFolder
+                ? "text-slate-500 font-medium dark:text-slate-400"
+                : "text-[#142b45] dark:text-white"
+            }`}
           >
-            <Plus className="h-4 w-4" />
-            <span>Tambah Materi ke "{activeFolder}"</span>
+            Materi
           </button>
-        )}
-      </div>
 
-      {/* 3 Kartu Folder Utama */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {FOLDERS.map((folder) => {
-          const isOpen = activeFolder === folder.key;
-          const count = folderCounts[folder.key];
-          const FolderIconComponent = isOpen ? FolderOpen : Folder;
+          {currentFolder && (
+            <>
+              <ChevronRight className="h-5 w-5 text-slate-400" />
+              <span className="rounded-lg px-2 py-1 text-[#142b45] dark:text-white">
+                {currentFolder}
+              </span>
+            </>
+          )}
+        </nav>
 
-          return (
-            <div
-              key={folder.key}
-              onClick={() => setActiveFolder(folder.key)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setActiveFolder(folder.key);
-                }
-              }}
-              className={`group flex cursor-pointer flex-col justify-between rounded-[12px] border p-5 text-left transition ${
-                isOpen
-                  ? "border-[#10345b] bg-[#10345b] text-white shadow-md dark:border-blue-500 dark:bg-slate-900"
-                  : "border-[#e1e8f0] bg-white text-[#142b45] hover:border-[#1557b0]/60 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900/70 dark:text-white"
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div
-                    className={`flex h-11 w-11 items-center justify-center rounded-[10px] ${
-                      isOpen
-                        ? "bg-white/15 text-[#90dfd7]"
-                        : folder.iconBg
-                    }`}
-                  >
-                    <FolderIconComponent className="h-6 w-6" />
-                  </div>
-
-                  <Badge
-                    variant={isOpen ? "teal" : "outline"}
-                    className={
-                      isOpen
-                        ? "bg-white/15 text-white border-white/20"
-                        : "font-semibold"
-                    }
-                  >
-                    {count} Berkas
-                  </Badge>
-                </div>
-
-                <h2
-                  className={`mt-4 text-[18px] font-bold ${
-                    isOpen ? "text-white" : "text-[#142b45] dark:text-white"
-                  }`}
-                >
-                  {folder.title}
-                </h2>
-                <p
-                  className={`mt-1 text-[12px] leading-relaxed ${
-                    isOpen
-                      ? "text-[#acc5df]"
-                      : "text-slate-500 dark:text-slate-400"
-                  }`}
-                >
-                  {folder.subtitle}
-                </p>
-              </div>
-
-              <div
-                className={`mt-4 flex items-center justify-between border-t pt-3 text-[12px] font-semibold ${
-                  isOpen
-                    ? "border-white/15 text-[#90dfd7]"
-                    : "border-slate-100 text-[#1557b0] dark:border-slate-800 dark:text-blue-400"
-                }`}
-              >
-                <span>
-                  {isOpen ? "Folder Sedang Dibuka" : "Klik untuk Buka Folder"}
-                </span>
-
-                {canManage && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openAddModalForFolder(folder.key);
-                    }}
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
-                      isOpen
-                        ? "bg-white text-[#10345b] hover:bg-slate-100"
-                        : "bg-[#ebf3ff] text-[#1557b0] hover:bg-blue-100 dark:bg-slate-800 dark:text-blue-300"
-                    }`}
-                  >
-                    <Plus className="h-3 w-3" />
-                    <span>Isi Materi</span>
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Isi Folder Aktif */}
-      <div className="rounded-[12px] border border-[#e1e8f0] bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {/* Baris Judul Folder & Pencarian */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e8f0] px-5 py-4 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <FolderOpen className="h-5 w-5 text-[#087f80] dark:text-teal-400" />
-            <div>
-              <h3 className="text-[16px] font-bold text-[#142b45] dark:text-white">
-                Isi Folder: {currentFolderDef.title}
-              </h3>
-              <p className="text-[12px] text-slate-500 dark:text-slate-400">
-                Menampilkan {displayedMaterials.length} berkas di dalam folder{" "}
-                <strong>{currentFolderDef.title}</strong>
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-[280px]">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={`Cari di folder ${currentFolderDef.title}...`}
-                className="h-[36px] w-full rounded-[8px] border border-[#e1e8f0] bg-[#f8fafc] pl-9 pr-3 text-[12px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
-            </div>
-
-            {canManage && (
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Pencarian */}
+          <div className="relative w-full sm:w-[260px]">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                currentFolder ? `Cari di ${currentFolder}` : "Cari di Materi"
+              }
+              className="h-[38px] w-full rounded-full border border-[#e1e8f0] bg-white pl-9 pr-8 text-[13px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+            {search && (
               <button
                 type="button"
-                onClick={() => openAddModalForFolder(activeFolder)}
-                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#087f80] px-3.5 text-[12px] font-semibold text-white hover:bg-[#066667]"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-2.5 rounded-full p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                aria-label="Hapus pencarian"
               >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Unggah ke Folder Ini</span>
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
-        </div>
 
-        {/* Daftar Berkas di Dalam Folder */}
-        {displayedMaterials.length > 0 ? (
-          <div className="divide-y divide-[#e1e8f0] dark:divide-slate-800">
+          {/* Toggle Daftar / Grid */}
+          <div className="inline-flex h-[38px] items-center rounded-full border border-[#e1e8f0] bg-white p-0.5 dark:border-slate-700 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              title="Tampilan daftar"
+              aria-label="Tampilan daftar"
+              className={`inline-flex h-[32px] w-[36px] items-center justify-center rounded-full transition ${
+                viewMode === "list"
+                  ? "bg-[#ebf3ff] text-[#10345b] dark:bg-slate-800 dark:text-blue-300"
+                  : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+              }`}
+            >
+              <LayoutList className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              title="Tampilan grid"
+              aria-label="Tampilan grid"
+              className={`inline-flex h-[32px] w-[36px] items-center justify-center rounded-full transition ${
+                viewMode === "grid"
+                  ? "bg-[#ebf3ff] text-[#10345b] dark:bg-slate-800 dark:text-blue-300"
+                  : "text-slate-500 hover:text-slate-700 dark:text-slate-400"
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+          </div>
+
+          {canManage && (
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-[#10345b] px-4 text-[13px] font-semibold text-white shadow-xs transition hover:bg-[#142b45] dark:bg-[#1557b0]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Unggah</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Bagian Folder (Root View - gaya chip folder Google Drive) */}
+      {showFolderGrid && (
+        <section className="space-y-2.5">
+          <h2 className="px-1 text-[12px] font-semibold text-slate-500 dark:text-slate-400">
+            Folder
+          </h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3">
+            {FOLDERS.map((folder) => (
+              <button
+                key={folder.key}
+                type="button"
+                onClick={() => setCurrentFolder(folder.key)}
+                className="group flex h-[54px] items-center justify-between gap-3 rounded-[10px] border border-[#e1e8f0] bg-white px-4 text-left transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/80"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <Folder
+                    className={`h-5 w-5 shrink-0 fill-current ${folder.iconColor}`}
+                  />
+                  <span className="truncate text-[13.5px] font-medium text-[#142b45] dark:text-slate-100">
+                    {folder.title}
+                  </span>
+                </div>
+                <span className="shrink-0 text-[12px] text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300">
+                  {folderCounts[folder.key]}
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Bagian File (Daftar atau Grid ala Google Drive) */}
+      <section className="space-y-2.5">
+        {showFolderGrid && (
+          <h2 className="px-1 text-[12px] font-semibold text-slate-500 dark:text-slate-400">
+            File
+          </h2>
+        )}
+
+        {displayedMaterials.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-[12px] border border-[#e1e8f0] bg-white py-14 text-center dark:border-slate-800 dark:bg-slate-900">
+            <Folder className="h-10 w-10 text-slate-300 dark:text-slate-700" />
+            <p className="mt-2.5 text-[14px] font-medium text-slate-600 dark:text-slate-300">
+              {search.trim() ? "Tidak ditemukan" : "Folder kosong"}
+            </p>
+            {canManage && !search.trim() && (
+              <button
+                type="button"
+                onClick={openAddModal}
+                className="mt-3 inline-flex h-[34px] items-center gap-1.5 rounded-full border border-[#e1e8f0] bg-white px-3.5 text-[12px] font-semibold text-[#10345b] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                <span>Unggah berkas</span>
+              </button>
+            )}
+          </div>
+        ) : viewMode === "list" ? (
+          <div className="overflow-hidden rounded-[12px] border border-[#e1e8f0] bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full table-fixed text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-[#e1e8f0] text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    <th className="w-[46%] px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setSortAsc((prev) => !prev)}
+                        className="inline-flex items-center gap-1.5 hover:text-[#142b45] dark:hover:text-white"
+                      >
+                        <span>Nama</span>
+                        <ArrowUpDown className="h-3.5 w-3.5 opacity-60" />
+                      </button>
+                    </th>
+                    {!currentFolder && (
+                      <th className="hidden w-[16%] px-3 py-2.5 md:table-cell">
+                        Folder
+                      </th>
+                    )}
+                    <th className="hidden w-[16%] px-3 py-2.5 lg:table-cell">
+                      Pemilik
+                    </th>
+                    <th className="hidden w-[11%] px-3 py-2.5 sm:table-cell">
+                      Diubah
+                    </th>
+                    <th className="hidden w-[9%] px-3 py-2.5 sm:table-cell">
+                      Ukuran
+                    </th>
+                    <th className="w-[110px] px-4 py-2.5 text-right">
+                      <span className="sr-only">Aksi</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                  {displayedMaterials.map((item) => {
+                    const folderName = resolveFolderKey(item.category);
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => openMaterialPreview(item)}
+                        className="group cursor-pointer transition hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                      >
+                        <td className="px-4 py-2.5">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="shrink-0">
+                              {renderFileIcon(item.format)}
+                            </span>
+                            <span
+                              className="truncate font-medium text-[#142b45] dark:text-slate-100"
+                              title={item.title}
+                            >
+                              {item.title}
+                            </span>
+                            <span
+                              className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${getFormatTint(
+                                item.format
+                              )}`}
+                            >
+                              {item.format}
+                            </span>
+                          </div>
+                        </td>
+
+                        {!currentFolder && (
+                          <td className="hidden px-3 py-2.5 md:table-cell">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setCurrentFolder(folderName);
+                              }}
+                              className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md px-1.5 py-0.5 text-[12px] text-slate-600 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-slate-700"
+                            >
+                              <Folder className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                              <span className="truncate">{folderName}</span>
+                            </button>
+                          </td>
+                        )}
+
+                        <td className="hidden truncate px-3 py-2.5 text-[12.5px] text-slate-500 lg:table-cell dark:text-slate-400">
+                          {item.author}
+                        </td>
+
+                        <td className="hidden whitespace-nowrap px-3 py-2.5 text-[12.5px] text-slate-500 sm:table-cell dark:text-slate-400">
+                          {item.publishedLabel}
+                        </td>
+
+                        <td className="hidden whitespace-nowrap px-3 py-2.5 text-[12.5px] text-slate-500 sm:table-cell dark:text-slate-400">
+                          {item.fileSize}
+                        </td>
+
+                        <td
+                          className="px-4 py-2 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="inline-flex items-center justify-end gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => openMaterialPreview(item)}
+                              title="Pratinjau"
+                              aria-label="Pratinjau"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 hover:text-[#10345b] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
+
+                            <a
+                              href={item.fileUrl}
+                              download={`${item.title}.${item.format.toLowerCase()}`}
+                              title="Unduh"
+                              aria-label="Unduh"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-200/70 hover:text-[#10345b] dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+                            >
+                              <Download className="h-4 w-4" />
+                            </a>
+
+                            {canManage && (
+                              <button
+                                type="button"
+                                disabled={deletingId === item.id}
+                                onClick={() =>
+                                  handleDeleteMaterial(item.id, item.title)
+                                }
+                                title="Hapus"
+                                aria-label="Hapus"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : (
+          /* Tampilan Grid ala Google Drive */
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {displayedMaterials.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col justify-between gap-4 px-5 py-4 transition hover:bg-slate-50/80 sm:flex-row sm:items-center dark:hover:bg-slate-800/40"
+                onClick={() => openMaterialPreview(item)}
+                className="group flex cursor-pointer flex-col rounded-[12px] border border-[#e1e8f0] bg-white p-3 transition hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/70"
               >
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-[#ebf3ff]/70 dark:bg-slate-800">
-                    {renderFormatIcon(item.format)}
+                <div className="flex items-center justify-between gap-2 pb-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="shrink-0">
+                      {renderFileIcon(item.format, "h-4 w-4")}
+                    </span>
+                    <span
+                      className="truncate text-[13px] font-medium text-[#142b45] dark:text-slate-100"
+                      title={item.title}
+                    >
+                      {item.title}
+                    </span>
                   </div>
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="text-[14px] font-bold text-[#142b45] dark:text-white">
-                        {item.title}
-                      </h4>
-                      <Badge variant="outline" className="text-[10px] font-bold">
-                        {item.format}
-                      </Badge>
-                      <span className="text-[11px] text-slate-400">
-                        {item.fileSize}
-                      </span>
-                    </div>
-
-                    {item.description && (
-                      <p className="mt-1 line-clamp-2 text-[12px] text-slate-600 dark:text-slate-400">
-                        {item.description}
-                      </p>
+                  <div
+                    className="flex shrink-0 items-center gap-0.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <a
+                      href={item.fileUrl}
+                      download={`${item.title}.${item.format.toLowerCase()}`}
+                      title="Unduh"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-200/70 hover:text-[#10345b] dark:hover:bg-slate-700"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </a>
+                    {canManage && (
+                      <button
+                        type="button"
+                        disabled={deletingId === item.id}
+                        onClick={() => handleDeleteMaterial(item.id, item.title)}
+                        title="Hapus"
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     )}
-
-                    <p className="mt-1 text-[11px] text-slate-400">
-                      Diunggah oleh {item.author} · {item.publishedLabel}
-                    </p>
                   </div>
                 </div>
 
-                {/* Tombol Aksi Berkas */}
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openMaterialPreview(item)}
-                    className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] border border-[#e1e8f0] bg-white px-3 text-[12px] font-semibold text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                <div className="flex h-[112px] flex-col items-center justify-center rounded-[8px] border border-slate-100 bg-[#f8fafc] dark:border-slate-800 dark:bg-slate-950/60">
+                  {renderFileIcon(item.format, "h-9 w-9")}
+                  <span
+                    className={`mt-2 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${getFormatTint(
+                      item.format
+                    )}`}
                   >
-                    <Eye className="h-3.5 w-3.5 text-[#1557b0]" />
-                    <span>Buka</span>
-                  </button>
+                    {item.format}
+                  </span>
+                </div>
 
-                  <a
-                    href={item.fileUrl}
-                    download={`${item.title}.${item.format.toLowerCase()}`}
-                    className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span>Unduh</span>
-                  </a>
-
-                  {canManage && (
-                    <button
-                      type="button"
-                      disabled={deletingId === item.id}
-                      onClick={() => handleDeleteMaterial(item.id, item.title)}
-                      className="inline-flex h-[34px] w-[34px] items-center justify-center rounded-[8px] border border-rose-200 bg-rose-50/60 text-rose-600 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
-                      title="Hapus materi dari folder"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
+                <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+                  <span className="truncate">{item.fileSize}</span>
+                  <span className="shrink-0">{item.publishedLabel}</span>
                 </div>
               </div>
             ))}
           </div>
-        ) : (
-          <div className="px-6 py-12 text-center">
-            <Folder className="mx-auto h-10 w-10 text-slate-300 dark:text-slate-600" />
-            <p className="mt-2 text-[14px] font-semibold text-[#142b45] dark:text-white">
-              Belum ada berkas materi di folder "{currentFolderDef.title}"
-            </p>
-            <p className="mt-1 text-[12px] text-slate-500 dark:text-slate-400">
-              {canManage
-                ? "Klik tombol 'Unggah ke Folder Ini' untuk memasukkan berkas baru ke dalam folder ini."
-                : "Tim Pembina BPS belum menambahkan berkas pada folder ini."}
-            </p>
-          </div>
         )}
-      </div>
+      </section>
 
-      {/* Modal Tambah Materi ke Dalam Folder (Admin & Pembina) */}
+      {/* Modal Unggah Berkas */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-lg rounded-[12px] border border-[#e1e8f0] bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-[#e1e8f0] pb-3 dark:border-slate-800">
-              <div>
-                <Badge variant="teal">Unggah Materi Baru</Badge>
-                <h3 className="mt-1 text-[18px] font-bold text-[#142b45] dark:text-white">
-                  Masukkan Materi ke Folder
-                </h3>
-              </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-md rounded-[12px] border border-[#e1e8f0] bg-white p-5 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between pb-3">
+              <h3 className="text-[16px] font-semibold text-[#142b45] dark:text-white">
+                Unggah Berkas
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-full p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {errorMsg && (
-              <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-medium text-rose-700">
+              <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] text-rose-700">
                 {errorMsg}
               </div>
             )}
 
-            <form
-              onSubmit={handleCreateMaterial}
-              className="mt-4 space-y-4 text-[13px]"
-            >
-              {/* Pilihan 3 Folder Tujuan */}
+            <form onSubmit={handleCreateMaterial} className="space-y-3.5 text-[13px]">
               <div>
-                <label className="block font-semibold text-[#142b45] dark:text-slate-200">
-                  1. Pilih Folder Tujuan
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Folder
                 </label>
                 <div className="mt-1.5 grid grid-cols-3 gap-2">
                   {FOLDERS.map((f) => {
@@ -550,39 +659,23 @@ export function MateriClient({
                         key={f.key}
                         type="button"
                         onClick={() => setFolderCategory(f.key)}
-                        className={`flex flex-col items-center justify-center rounded-[8px] border p-2.5 text-center text-[12px] font-semibold transition ${
+                        className={`flex items-center justify-center gap-1.5 rounded-[8px] border px-2 py-2 text-[12px] font-medium transition ${
                           selected
                             ? "border-[#10345b] bg-[#10345b] text-white dark:border-blue-500 dark:bg-blue-600"
-                            : "border-[#e1e8f0] bg-[#f8fafc] text-[#142b45] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                            : "border-[#e1e8f0] bg-white text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                         }`}
                       >
-                        <Folder className="mb-1 h-4 w-4" />
-                        <span>{f.title}</span>
+                        <Folder className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{f.title}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Judul Materi */}
               <div>
-                <label className="block font-semibold text-[#142b45] dark:text-slate-200">
-                  2. Judul Materi / Dokumen
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Contoh: Modul Penyusunan Metadata Statistik Sektoral"
-                  className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] px-3 dark:border-slate-700 dark:bg-slate-800"
-                />
-              </div>
-
-              {/* Unggah Berkas */}
-              <div>
-                <label className="block font-semibold text-[#142b45] dark:text-slate-200">
-                  3. Pilih Berkas (.pdf, .docx, .xlsx, .pptx, .zip — Maks. 5 MB)
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Berkas (maks. 5 MB)
                 </label>
                 <input
                   type="file"
@@ -607,39 +700,38 @@ export function MateriClient({
                       setFileSize(`${mb} MB`);
                     }
                   }}
-                  className="mt-1 block w-full rounded-[8px] border border-dashed border-[#1557b0] bg-[#ebf3ff]/30 p-2 text-[12px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[11px] file:font-semibold file:text-white hover:file:bg-[#142b45] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  className="mt-1 block w-full rounded-[8px] border border-dashed border-slate-300 bg-slate-50/70 p-2 text-[12px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1 file:text-[11px] file:font-semibold file:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 />
               </div>
 
-              {/* Keterangan Singkat (Opsional) */}
               <div>
-                <label className="block font-semibold text-[#142b45] dark:text-slate-200">
-                  4. Keterangan Singkat{" "}
-                  <span className="font-normal text-slate-400">(Opsional)</span>
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Nama berkas
                 </label>
-                <textarea
-                  rows={2}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Tuliskan ringkasan isi berkas bila diperlukan..."
-                  className="mt-1 w-full rounded-[8px] border border-[#e1e8f0] p-2.5 dark:border-slate-700 dark:bg-slate-800"
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Nama dokumen"
+                  className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] px-3 dark:border-slate-700 dark:bg-slate-800"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-[#e1e8f0] pt-3 dark:border-slate-800">
+              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="h-[38px] rounded-[8px] border border-[#e1e8f0] px-4 font-semibold"
+                  className="h-[36px] rounded-full px-4 text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-[38px] rounded-[8px] bg-[#10345b] px-5 font-semibold text-white hover:bg-[#142b45]"
+                  className="h-[36px] rounded-full bg-[#10345b] px-5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50"
                 >
-                  {saving ? "Mengunggah..." : "Simpan ke Folder"}
+                  {saving ? "Mengunggah..." : "Unggah"}
                 </button>
               </div>
             </form>
@@ -647,7 +739,7 @@ export function MateriClient({
         </div>
       )}
 
-      {/* Modal Pratinjau PDF */}
+      {/* Modal Pratinjau */}
       <PdfViewerModal
         document={previewDoc}
         onClose={() => setPreviewDoc(null)}
