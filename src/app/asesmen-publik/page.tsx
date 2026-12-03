@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getActiveSession } from "@/lib/auth";
 import {
   ASSESSMENT_PRESET_TEMPLATES,
   ensureDefaultAssessmentsSeeded,
@@ -12,19 +14,28 @@ export default async function PublicAsesmenPage({
   searchParams: Promise<{ id?: string }>;
 }) {
   const resolvedParams = await searchParams;
-  const selectedId = resolvedParams.id;
-
-  const opds = await prisma.opd.findMany({
-    orderBy: { code: "asc" },
-    select: {
-      id: true,
-      code: true,
-      name: true,
-      shortName: true,
-    },
-  });
+  if (resolvedParams.id) {
+    redirect(`/asesmen-publik/${encodeURIComponent(resolvedParams.id)}`);
+  }
 
   await ensureDefaultAssessmentsSeeded();
+
+  const [session, opds] = await Promise.all([
+    getActiveSession(),
+    prisma.opd.findMany({
+      orderBy: { code: "asc" },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        shortName: true,
+      },
+    }),
+  ]);
+
+  const canManagePublic =
+    session?.effectiveUser.role === "PEMBINA_SEKTORAL" ||
+    session?.effectiveUser.role === "SUPERADMIN";
 
   let serializedAssessments: SerializedAssessment[] = [];
 
@@ -53,68 +64,64 @@ export default async function PublicAsesmenPage({
 
     serializedAssessments = rawAssessments
       .filter((a) => {
-        const anyA = a as unknown as { isPublic?: boolean };
-        return typeof anyA.isPublic === "boolean" ? anyA.isPublic : true;
+        if (canManagePublic) return true;
+        return typeof a.isPublic === "boolean" ? a.isPublic : true;
       })
-      .map((a) => {
-        const anyA = a as unknown as { isPublic?: boolean };
-        return {
-          id: a.id,
-          title: a.title,
-          description: a.description,
-          category: a.category,
-          periodYear: a.periodYear,
-          status: a.status,
-          isPublic:
-            typeof anyA.isPublic === "boolean" ? anyA.isPublic : true,
-          dueDate: a.dueDate.toISOString(),
-          targetOpdId: a.targetOpdId,
-          targetOpdName: a.targetOpd?.name || null,
-          targetOpdShortName: a.targetOpd?.shortName || null,
-          createdByName:
-            a.createdBy?.name ||
-            "Tim Pembina Statistik Sektoral BPS Kab. Berau",
-          createdAt: a.createdAt.toISOString(),
-          questions: a.questions.map((q) => ({
-            id: q.id,
-            order: q.order,
-            domainCode: q.domainCode,
-            indicatorRef: q.indicatorRef,
-            questionText: q.questionText,
-            helpText: q.helpText,
-            questionType: q.questionType as
-              | "SCALE_0_3"
-              | "NUMBER"
-              | "SCALE_1_5"
-              | "YES_NO"
-              | "TEXT",
-            weight: q.weight,
+      .map((a) => ({
+        id: a.id,
+        title: a.title,
+        description: a.description,
+        category: a.category,
+        periodYear: a.periodYear,
+        status: a.status,
+        isPublic: typeof a.isPublic === "boolean" ? a.isPublic : true,
+        dueDate: a.dueDate.toISOString(),
+        targetOpdId: a.targetOpdId,
+        targetOpdName: a.targetOpd?.name || null,
+        targetOpdShortName: a.targetOpd?.shortName || null,
+        createdByName:
+          a.createdBy?.name ||
+          "Tim Pembina Statistik Sektoral BPS Kab. Berau",
+        createdAt: a.createdAt.toISOString(),
+        questions: a.questions.map((q) => ({
+          id: q.id,
+          order: q.order,
+          domainCode: q.domainCode,
+          indicatorRef: q.indicatorRef,
+          questionText: q.questionText,
+          helpText: q.helpText,
+          questionType: q.questionType as
+            | "SCALE_0_3"
+            | "NUMBER"
+            | "SCALE_1_5"
+            | "YES_NO"
+            | "TEXT",
+          weight: q.weight,
+        })),
+        responses: a.responses.map((r) => ({
+          id: r.id,
+          assessmentId: r.assessmentId,
+          opdId: r.opdId,
+          opdName: r.opd.name,
+          opdShortName: r.opd.shortName,
+          status: r.status,
+          readinessScore: r.readinessScore,
+          readinessPct: r.readinessPct,
+          summaryNotes: r.summaryNotes,
+          pembinaFeedback: r.pembinaFeedback,
+          submittedByName: r.submittedBy?.name || r.respondentName || null,
+          reviewedByName: r.reviewedBy?.name || null,
+          submittedAt: r.submittedAt?.toISOString() || null,
+          reviewedAt: r.reviewedAt?.toISOString() || null,
+          answers: r.answers.map((ans) => ({
+            id: ans.id,
+            questionId: ans.questionId,
+            scaleValue: ans.scaleValue,
+            yesNoValue: ans.yesNoValue,
+            textAnswer: ans.textAnswer,
           })),
-          responses: a.responses.map((r) => ({
-            id: r.id,
-            assessmentId: r.assessmentId,
-            opdId: r.opdId,
-            opdName: r.opd.name,
-            opdShortName: r.opd.shortName,
-            status: r.status,
-            readinessScore: r.readinessScore,
-            readinessPct: r.readinessPct,
-            summaryNotes: r.summaryNotes,
-            pembinaFeedback: r.pembinaFeedback,
-            submittedByName: r.submittedBy?.name || null,
-            reviewedByName: r.reviewedBy?.name || null,
-            submittedAt: r.submittedAt?.toISOString() || null,
-            reviewedAt: r.reviewedAt?.toISOString() || null,
-            answers: r.answers.map((ans) => ({
-              id: ans.id,
-              questionId: ans.questionId,
-              scaleValue: ans.scaleValue,
-              yesNoValue: ans.yesNoValue,
-              textAnswer: ans.textAnswer,
-            })),
-          })),
-        };
-      });
+        })),
+      }));
   } catch {
     serializedAssessments = ASSESSMENT_PRESET_TEMPLATES.slice(0, 2).map(
       (tpl, idx) => ({
@@ -153,7 +160,7 @@ export default async function PublicAsesmenPage({
     <PublicAsesmenClient
       opds={opds}
       assessments={serializedAssessments}
-      initialSelectedId={selectedId}
+      canManagePublic={canManagePublic}
     />
   );
 }

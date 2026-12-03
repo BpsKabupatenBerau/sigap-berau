@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   ClipboardList,
   Plus,
-  CheckCircle2,
   Clock,
   Sparkles,
   MessageSquare,
@@ -13,17 +12,14 @@ import {
   Lock,
   Unlock,
   Trash2,
-  Send,
-  Save,
   X,
-  AlertCircle,
   Award,
   Search,
   Globe,
   Link2,
   BookOpen,
   FileDown,
-  Wand2,
+  ExternalLink,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -33,23 +29,15 @@ import {
   ASSESSMENT_PRESET_TEMPLATES,
   AssessmentQuestionType,
   ARAH_PEMBINAAN_RECOMMENDATIONS,
-  encodeSummaryWithIdentity,
-  getChoiceLabelFromAnswer,
   getReadinessCategory,
-  getSuggestedScoreForChoice,
   OFFICIAL_30_INSTRUMEN_QUESTIONS,
   OFFICIAL_KUESIONER_PDF_URL,
   parseIdentityFromSummary,
   PresetQuestionItem,
   READINESS_CATEGORIES,
-  RespondentIdentityData,
   SCALE_0_3_DEFINITIONS,
   SEVEN_ASPECT_SECTIONS,
 } from "@/lib/asesmen-presets";
-import {
-  AnswerDraftMap,
-  AssessmentKuesionerForm,
-} from "@/components/assessment-kuesioner-form";
 
 export interface SerializedAssessmentQuestion {
   id: string;
@@ -116,7 +104,6 @@ export interface OpdSimple {
 export function AsesmenClient({
   effectiveRole,
   userOpd,
-  currentUserInfo,
   opds,
   assessments,
 }: {
@@ -143,39 +130,17 @@ export function AsesmenClient({
   const [categoryFilter, setCategoryFilter] = React.useState("ALL");
   const [statusFilter, setStatusFilter] = React.useState("ALL");
 
-  // Pop-up Modal Daftar Respons OPD untuk Pembina / Superadmin
+  // Daftar Respons OPD untuk Pembina / Superadmin
   const [managingAssessment, setManagingAssessment] =
     React.useState<SerializedAssessment | null>(null);
 
-  // Fill Questionnaire Modal State (Operator OPD / Superadmin)
-  const [fillingAssessment, setFillingAssessment] =
-    React.useState<SerializedAssessment | null>(null);
-  const [fillingOpd, setFillingOpd] = React.useState<OpdSimple | null>(null);
-  const [answerState, setAnswerState] = React.useState<AnswerDraftMap>({});
-  const [identityState, setIdentityState] =
-    React.useState<RespondentIdentityData>({
-      unitKerja: "",
-      namaResponden: "",
-      jabatan: "",
-      kontakEmail: "",
-      tanggalPengisian: new Date().toISOString().slice(0, 10),
-      catatanUmum: "",
-    });
-  const [submittingAnswers, setSubmittingAnswers] = React.useState(false);
-  const [fillMessage, setFillMessage] = React.useState<string | null>(null);
-  const [fillError, setFillError] = React.useState<string | null>(null);
-
-  // Review & Assessor Scoring Modal State (Pembina Sektoral BPS / Superadmin)
-  const [reviewingData, setReviewingData] = React.useState<{
-    assessment: SerializedAssessment;
-    response: SerializedAssessmentResponse;
-  } | null>(null);
-  const [assessorScores, setAssessorScores] = React.useState<
-    Record<string, number | null>
+  // Optimistic toggle state untuk visibilitas halaman asesmen tanpa login
+  const [localPublicMap, setLocalPublicMap] = React.useState<
+    Record<string, boolean>
   >({});
-  const [pembinaFeedbackInput, setPembinaFeedbackInput] = React.useState("");
-  const [savingReview, setSavingReview] = React.useState(false);
-  const [reviewNotice, setReviewNotice] = React.useState<string | null>(null);
+  const [togglingPublicId, setTogglingPublicId] = React.useState<string | null>(
+    null
+  );
 
   // Create Assessment Builder State (Pembina / Superadmin)
   const [newTitle, setNewTitle] = React.useState(
@@ -230,114 +195,6 @@ export function AsesmenClient({
         .filter((_, idx) => idx !== index)
         .map((q, idx) => ({ ...q, order: idx + 1 }))
     );
-  }
-
-  function openFillModal(
-    assessment: SerializedAssessment,
-    targetOpd: OpdSimple
-  ) {
-    const existingResp = assessment.responses.find(
-      (r) => r.opdId === targetOpd.id
-    );
-    const initialMap: AnswerDraftMap = {};
-
-    for (const q of assessment.questions) {
-      const prevAns = existingResp?.answers.find((a) => a.questionId === q.id);
-      const chosenLabel = getChoiceLabelFromAnswer(q, prevAns);
-      initialMap[q.id] = {
-        scaleValue:
-          q.questionType === "NUMBER"
-            ? prevAns?.scaleValue ?? 0
-            : prevAns?.scaleValue ?? null,
-        yesNoValue: chosenLabel,
-        textAnswer: prevAns?.textAnswer || "",
-      };
-    }
-
-    const parsedId = parseIdentityFromSummary(existingResp?.summaryNotes);
-    setIdentityState({
-      unitKerja: parsedId.unitKerja || "",
-      namaResponden:
-        parsedId.namaResponden || currentUserInfo?.name || "",
-      jabatan: parsedId.jabatan || currentUserInfo?.jabatan || "",
-      kontakEmail:
-        parsedId.kontakEmail ||
-        currentUserInfo?.phone ||
-        currentUserInfo?.email ||
-        "",
-      tanggalPengisian:
-        parsedId.tanggalPengisian || new Date().toISOString().slice(0, 10),
-      catatanUmum: parsedId.catatanUmum || "",
-    });
-
-    setFillingAssessment(assessment);
-    setFillingOpd(targetOpd);
-    setAnswerState(initialMap);
-    setFillMessage(null);
-    setFillError(null);
-  }
-
-  function openReviewModal(
-    assessment: SerializedAssessment,
-    response: SerializedAssessmentResponse
-  ) {
-    // Inisialisasi skor petugas penilai: gunakan skor yang sudah tersimpan di DB,
-    // atau kosong (null) agar Pembina dapat menelaah dulu atau klik "Isi Skor Awal Otomatis"
-    const initialScores: Record<string, number | null> = {};
-    for (const q of assessment.questions) {
-      if (q.questionType === "NUMBER" || q.questionType === "TEXT") continue;
-      const ans = response.answers.find((a) => a.questionId === q.id);
-      initialScores[q.id] =
-        ans?.scaleValue !== undefined && ans?.scaleValue !== null
-          ? ans.scaleValue
-          : null;
-    }
-
-    setAssessorScores(initialScores);
-    setReviewingData({ assessment, response });
-    setPembinaFeedbackInput(response.pembinaFeedback || "");
-    setReviewNotice(null);
-  }
-
-  // Hitung live score saat Pembina mengisi/mengubah skor 0-3 pada modal Reviu
-  const liveReviewStats = React.useMemo(() => {
-    if (!reviewingData) {
-      return { obtained: 0, maxScore: 0, scoredCount: 0, totalScoredQ: 0, pct: 0 };
-    }
-    let obtained = 0;
-    let maxScore = 0;
-    let scoredCount = 0;
-    let totalScoredQ = 0;
-
-    for (const q of reviewingData.assessment.questions) {
-      if (q.questionType === "NUMBER" || q.questionType === "TEXT") continue;
-      totalScoredQ += 1;
-      const maxPerQ = q.questionType === "SCALE_1_5" ? 5 : 3;
-      maxScore += maxPerQ;
-      const sc = assessorScores[q.id];
-      if (sc !== null && sc !== undefined) {
-        obtained += sc;
-        scoredCount += 1;
-      }
-    }
-
-    const pct = maxScore > 0 ? Math.round((obtained / maxScore) * 100) : 0;
-    return { obtained, maxScore, scoredCount, totalScoredQ, pct };
-  }, [reviewingData, assessorScores]);
-
-  function handleAutoSuggestScores() {
-    if (!reviewingData) return;
-    const next: Record<string, number | null> = {};
-    for (const q of reviewingData.assessment.questions) {
-      if (q.questionType === "NUMBER" || q.questionType === "TEXT") continue;
-      const ans = reviewingData.response.answers.find(
-        (a) => a.questionId === q.id
-      );
-      const chosenLabel = getChoiceLabelFromAnswer(q, ans);
-      const suggested = getSuggestedScoreForChoice(q, chosenLabel);
-      next[q.id] = suggested !== null ? suggested : 0;
-    }
-    setAssessorScores(next);
   }
 
   async function handleCreateAssessment(e: React.FormEvent) {
@@ -400,127 +257,48 @@ export function AsesmenClient({
   }
 
   async function handleTogglePublic(assessment: SerializedAssessment) {
-    const currentIsPublic = assessment.isPublic ?? true;
-    await fetch("/api/asesmen", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "TOGGLE_PUBLIC",
-        assessmentId: assessment.id,
-        isPublic: !currentIsPublic,
-      }),
-    });
-    router.refresh();
+    const currentIsPublic =
+      localPublicMap[assessment.id] ?? (assessment.isPublic ?? true);
+    const nextIsPublic = !currentIsPublic;
+
+    setLocalPublicMap((prev) => ({ ...prev, [assessment.id]: nextIsPublic }));
+    setTogglingPublicId(assessment.id);
+
+    try {
+      const res = await fetch("/api/asesmen", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "TOGGLE_PUBLIC",
+          assessmentId: assessment.id,
+          isPublic: nextIsPublic,
+        }),
+      });
+      if (!res.ok) {
+        setLocalPublicMap((prev) => ({
+          ...prev,
+          [assessment.id]: currentIsPublic,
+        }));
+        return;
+      }
+      router.refresh();
+    } catch {
+      setLocalPublicMap((prev) => ({
+        ...prev,
+        [assessment.id]: currentIsPublic,
+      }));
+    } finally {
+      setTogglingPublicId(null);
+    }
   }
 
   function handleCopyPublicLink(assessmentId: string) {
-    const url = `${window.location.origin}/asesmen-publik?id=${encodeURIComponent(
+    const url = `${window.location.origin}/asesmen-publik/${encodeURIComponent(
       assessmentId
     )}`;
     navigator.clipboard?.writeText(url);
     setCopiedId(assessmentId);
     setTimeout(() => setCopiedId(null), 2000);
-  }
-
-  async function handleSaveOrSubmitAnswers(submitMode: "DRAF" | "DIKIRIM") {
-    if (!fillingAssessment || !fillingOpd) return;
-    if (submitMode === "DIKIRIM" && !identityState.namaResponden.trim()) {
-      setFillError(
-        "Mohon lengkapi Nama Responden pada Bagian B (Identitas OPD dan Responden)."
-      );
-      return;
-    }
-
-    setSubmittingAnswers(true);
-    setFillError(null);
-    setFillMessage(null);
-
-    try {
-      const answersPayload = fillingAssessment.questions.map((q) => {
-        const current = answerState[q.id];
-        return {
-          questionId: q.id,
-          scaleValue: current?.scaleValue ?? null,
-          yesNoValue: current?.yesNoValue ?? null,
-          textAnswer: current?.textAnswer ?? "",
-        };
-      });
-
-      const res = await fetch("/api/asesmen", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "SUBMIT_RESPONSE",
-          assessmentId: fillingAssessment.id,
-          opdId: fillingOpd.id,
-          submitMode,
-          summaryNotes: encodeSummaryWithIdentity(identityState),
-          answers: answersPayload,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFillError(data.error || "Gagal menyimpan jawaban kuesioner.");
-        setSubmittingAnswers(false);
-        return;
-      }
-
-      setFillMessage(data.message);
-      router.refresh();
-      setTimeout(() => {
-        setFillingAssessment(null);
-      }, 1100);
-    } catch {
-      setFillError("Gagal menghubungi peladen. Periksa koneksi Anda.");
-    } finally {
-      setSubmittingAnswers(false);
-    }
-  }
-
-  async function handleReviewSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!reviewingData) return;
-
-    const feedbackToSave =
-      pembinaFeedbackInput.trim() ||
-      `Kategori Kesiapan ${reviewingData.response.opdShortName}: ${getReadinessCategory(
-        liveReviewStats.pct
-      ).category.toUpperCase()} (${liveReviewStats.pct}%). Arahan Pembinaan: ${
-        getReadinessCategory(liveReviewStats.pct).arahanPembinaan
-      }`;
-
-    setSavingReview(true);
-    setReviewNotice(null);
-
-    try {
-      const scoresPayload = Object.entries(assessorScores).map(
-        ([questionId, scaleValue]) => ({
-          questionId,
-          scaleValue,
-        })
-      );
-
-      const res = await fetch("/api/asesmen", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "REVIEW_RESPONSE",
-          responseId: reviewingData.response.id,
-          assessorScores: scoresPayload,
-          pembinaFeedback: feedbackToSave,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setReviewNotice(data.message);
-        router.refresh();
-        setTimeout(() => {
-          setReviewingData(null);
-        }, 1000);
-      }
-    } finally {
-      setSavingReview(false);
-    }
   }
 
   function handleExportCsv(assessment: SerializedAssessment) {
@@ -650,14 +428,27 @@ export function AsesmenClient({
           </button>
 
           {canManage && (
-            <button
-              type="button"
-              onClick={() => setShowCreateModal(true)}
-              className="inline-flex h-[40px] items-center gap-2 rounded-[8px] bg-[#10345b] px-4 text-[13px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Buat Kuesioner Baru</span>
-            </button>
+            <>
+              <a
+                href="/asesmen-publik"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-[40px] items-center gap-1.5 rounded-[8px] border border-teal-200 bg-teal-50 px-3.5 text-[12px] font-semibold text-[#087f80] hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
+              >
+                <Globe className="h-4 w-4" />
+                <span>Halaman Tanpa Login</span>
+                <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(true)}
+                className="inline-flex h-[40px] items-center gap-2 rounded-[8px] bg-[#10345b] px-4 text-[13px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Buat Kuesioner Baru</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -727,6 +518,9 @@ export function AsesmenClient({
               targetedCount > 0
                 ? Math.round((submittedCount / targetedCount) * 100)
                 : 0;
+            const isPublic =
+              localPublicMap[item.id] ?? (item.isPublic ?? true);
+            const isToggling = togglingPublicId === item.id;
 
             return (
               <div
@@ -744,16 +538,12 @@ export function AsesmenClient({
                         {item.status === "AKTIF" ? "Aktif Dibuka" : "Ditutup"}
                       </Badge>
                       <Badge
-                        variant={
-                          (item.isPublic ?? true) ? "success" : "outline"
-                        }
+                        variant={isPublic ? "success" : "outline"}
                         className="inline-flex items-center gap-1"
                       >
                         <Globe className="h-3 w-3" />
                         <span>
-                          {(item.isPublic ?? true)
-                            ? "Umum (Tanpa Login)"
-                            : "Wajib Login"}
+                          {isPublic ? "Tampil Tanpa Login" : "Wajib Login"}
                         </span>
                       </Badge>
                       <Badge variant="outline">{item.category}</Badge>
@@ -805,23 +595,69 @@ export function AsesmenClient({
                     )}
 
                   {canManage && (
-                    <div className="mt-3.5 rounded-lg border border-[#e1e8f0] bg-[#f8fafc] p-3 dark:border-slate-800 dark:bg-slate-800/50">
-                      <div className="flex items-center justify-between text-[12px] font-semibold">
-                        <span className="text-[#142b45] dark:text-slate-200">
-                          Progres Respons OPD: {submittedCount}/{targetedCount}{" "}
-                          OPD
-                        </span>
-                        <span className="text-[#087f80] dark:text-teal-400">
-                          {progressPct}%
-                        </span>
+                    <div className="mt-3.5 space-y-2.5">
+                      <div className="rounded-lg border border-[#e1e8f0] bg-[#f8fafc] p-3 dark:border-slate-800 dark:bg-slate-800/50">
+                        <div className="flex items-center justify-between text-[12px] font-semibold">
+                          <span className="text-[#142b45] dark:text-slate-200">
+                            Progres Respons OPD: {submittedCount}/{targetedCount}{" "}
+                            OPD
+                          </span>
+                          <span className="text-[#087f80] dark:text-teal-400">
+                            {progressPct}%
+                          </span>
+                        </div>
+                        <div className="mt-1.5">
+                          <ProgressBar
+                            percentage={progressPct}
+                            colorClass={
+                              progressPct >= 70
+                                ? "bg-[#087f80]"
+                                : "bg-[#1557b0]"
+                            }
+                          />
+                        </div>
                       </div>
-                      <div className="mt-1.5">
-                        <ProgressBar
-                          percentage={progressPct}
-                          colorClass={
-                            progressPct >= 70 ? "bg-[#087f80]" : "bg-[#1557b0]"
-                          }
-                        />
+
+                      {/* Toggle Switch: Tampilkan / Sembunyikan di Kumpulan Asesmen Tanpa Login */}
+                      <div className="flex items-center justify-between gap-3 rounded-lg border border-[#e1e8f0] bg-white px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/70">
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-bold text-[#142b45] dark:text-white">
+                            Tampilkan di Asesmen Tanpa Login
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {isPublic
+                              ? "Ditampilkan pada halaman publik (/asesmen-publik)"
+                              : "Disembunyikan dari halaman publik (khusus login)"}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isPublic}
+                          disabled={isToggling}
+                          onClick={() => handleTogglePublic(item)}
+                          className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-60 ${
+                            isPublic
+                              ? "border-teal-200 bg-teal-50 text-[#087f80] dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                              : "border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                          }`}
+                        >
+                          <span
+                            className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                              isPublic
+                                ? "bg-[#087f80]"
+                                : "bg-slate-300 dark:bg-slate-600"
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+                                isPublic ? "translate-x-4.5" : "translate-x-1"
+                              }`}
+                            />
+                          </span>
+                          <span>{isPublic ? "Tampil" : "Sembunyi"}</span>
+                        </button>
                       </div>
                     </div>
                   )}
@@ -831,22 +667,36 @@ export function AsesmenClient({
                   {effectiveRole === "OPERATOR_OPD" && userOpd ? (
                     <>
                       <div>{renderResponseBadge(myResponse?.status)}</div>
-                      <button
-                        type="button"
-                        disabled={item.status !== "AKTIF" && !myResponse}
-                        onClick={() => openFillModal(item, userOpd)}
-                        className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#10345b] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50 dark:bg-[#1557b0]"
-                      >
-                        <ClipboardList className="h-3.5 w-3.5" />
-                        <span>
-                          {myResponse?.status === "DIKIRIM" ||
-                          myResponse?.status === "DIREVIU"
-                            ? "Lihat / Perbarui Kuesioner"
-                            : myResponse?.status === "DRAF"
-                            ? "Lanjutkan Kuesioner"
-                            : "Isi Kuesioner Assessment"}
-                        </span>
-                      </button>
+                      {item.status !== "AKTIF" && !myResponse ? (
+                        <button
+                          type="button"
+                          disabled
+                          className="inline-flex items-center gap-1.5 rounded-[8px] bg-slate-300 px-4 py-2 text-[12px] font-semibold text-slate-600 opacity-70 dark:bg-slate-700 dark:text-slate-300"
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                          <span>Kuesioner Ditutup</span>
+                        </button>
+                      ) : (
+                        <a
+                          href={`/dashboard/asesmen/${encodeURIComponent(
+                            item.id
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#10345b] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+                        >
+                          <ClipboardList className="h-3.5 w-3.5" />
+                          <span>
+                            {myResponse?.status === "DIKIRIM" ||
+                            myResponse?.status === "DIREVIU"
+                              ? "Lihat / Perbarui Kuesioner"
+                              : myResponse?.status === "DRAF"
+                              ? "Lanjutkan Kuesioner"
+                              : "Isi Kuesioner Assessment"}
+                          </span>
+                          <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+                        </a>
+                      )}
                     </>
                   ) : (
                     <>
@@ -869,32 +719,34 @@ export function AsesmenClient({
                           )}
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleTogglePublic(item)}
-                          className="inline-flex h-[34px] items-center gap-1 rounded-[7px] border border-[#e1e8f0] bg-[#f8fafc] px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                        >
-                          <Globe className="h-3 w-3 text-[#087f80]" />
-                          <span>
-                            {(item.isPublic ?? true)
-                              ? "Set Wajib Login"
-                              : "Set Jadi Umum"}
-                          </span>
-                        </button>
+                        {isPublic && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyPublicLink(item.id)}
+                              className="inline-flex h-[34px] items-center gap-1 rounded-[7px] border border-teal-200 bg-teal-50/70 px-2.5 text-[11px] font-semibold text-[#087f80] hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
+                            >
+                              <Link2 className="h-3 w-3" />
+                              <span>
+                                {copiedId === item.id
+                                  ? "Tautan Disalin!"
+                                  : "Link Umum"}
+                              </span>
+                            </button>
 
-                        {(item.isPublic ?? true) && (
-                          <button
-                            type="button"
-                            onClick={() => handleCopyPublicLink(item.id)}
-                            className="inline-flex h-[34px] items-center gap-1 rounded-[7px] border border-teal-200 bg-teal-50/70 px-2.5 text-[11px] font-semibold text-[#087f80] hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300"
-                          >
-                            <Link2 className="h-3 w-3" />
-                            <span>
-                              {copiedId === item.id
-                                ? "Tautan Disalin!"
-                                : "Link Umum"}
-                            </span>
-                          </button>
+                            <a
+                              href={`/asesmen-publik/${encodeURIComponent(
+                                item.id
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-[34px] items-center gap-1 rounded-[7px] border border-[#e1e8f0] bg-[#f8fafc] px-2.5 text-[11px] font-semibold text-[#10345b] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
+                              title="Buka pratinjau form kuesioner publik di tab baru"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                              <span>Buka Form</span>
+                            </a>
+                          </>
                         )}
 
                         <button
@@ -1050,32 +902,35 @@ export function AsesmenClient({
                           <td className="whitespace-nowrap px-4 py-3 text-right">
                             <div className="inline-flex items-center gap-1.5">
                               {resp && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openReviewModal(
-                                      currentManagedAssessment,
-                                      resp
-                                    )
-                                  }
+                                <a
+                                  href={`/dashboard/asesmen/${encodeURIComponent(
+                                    currentManagedAssessment.id
+                                  )}?mode=review&opdId=${encodeURIComponent(
+                                    opd.id
+                                  )}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 rounded-[7px] bg-[#087f80] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-[#066667]"
                                 >
                                   <MessageSquare className="h-3 w-3" />
                                   <span>Nilai Skor & Reviu</span>
-                                </button>
+                                  <ExternalLink className="h-3 w-3 opacity-80" />
+                                </a>
                               )}
 
                               {effectiveRole === "SUPERADMIN" && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openFillModal(currentManagedAssessment, opd)
-                                  }
+                                <a
+                                  href={`/dashboard/asesmen/${encodeURIComponent(
+                                    currentManagedAssessment.id
+                                  )}?opdId=${encodeURIComponent(opd.id)}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 rounded-[7px] border border-[#e1e8f0] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#142b45] hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 >
                                   <ClipboardList className="h-3 w-3" />
-                                  <span>Isi</span>
-                                </button>
+                                  <span>Isi Form</span>
+                                  <ExternalLink className="h-3 w-3 opacity-70" />
+                                </a>
                               )}
                             </div>
                           </td>
@@ -1093,313 +948,14 @@ export function AsesmenClient({
                 onClick={() => setManagingAssessment(null)}
                 className="h-[38px] rounded-[8px] border border-[#e1e8f0] bg-white px-4 text-[12px] font-semibold dark:border-slate-700 dark:bg-slate-800"
               >
-                Tutup Pop-up
+                Tutup
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* MODAL 1: Fill Assessment Questionnaire (Format PDF Kuesioner SIGAP BERAU) */}
-      {fillingAssessment && fillingOpd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
-          <div className="my-6 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[12px] border border-[#e1e8f0] bg-[#f4f7fb] shadow-2xl dark:border-slate-800 dark:bg-slate-950">
-            <div className="flex items-start justify-between gap-3 border-b border-[#e1e8f0] bg-[#10345b] px-6 py-4 text-white">
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#90dfd7]">
-                  SIGAP BERAU | BPS KABUPATEN BERAU · {fillingOpd.shortName}
-                </span>
-                <h3 className="mt-0.5 text-[17px] font-bold text-white sm:text-[18px]">
-                  {fillingAssessment.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFillingAssessment(null)}
-                className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
-              {fillError && (
-                <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-[13px] text-rose-800">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{fillError}</span>
-                </div>
-              )}
-
-              {fillMessage && (
-                <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-[13px] font-medium text-emerald-800">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>{fillMessage}</span>
-                </div>
-              )}
-
-              {(() => {
-                const existingResp = fillingAssessment.responses.find(
-                  (r) => r.opdId === fillingOpd.id
-                );
-                if (!existingResp?.pembinaFeedback) return null;
-                return (
-                  <div className="rounded-[10px] border border-teal-200 bg-teal-50/90 p-3.5 text-[12.5px] text-teal-950 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-200">
-                    <p className="font-bold">
-                      Arahan & Hasil Penilaian Petugas Penilai BPS Kabupaten
-                      Berau:
-                    </p>
-                    <p className="mt-1 whitespace-pre-line leading-relaxed">
-                      {existingResp.pembinaFeedback}
-                    </p>
-                  </div>
-                );
-              })()}
-
-              <AssessmentKuesionerForm
-                mode="fill"
-                questions={fillingAssessment.questions}
-                answers={answerState}
-                onChangeAnswer={(questionId, patch) =>
-                  setAnswerState((prev) => ({
-                    ...prev,
-                    [questionId]: {
-                      ...(prev[questionId] || {
-                        scaleValue: null,
-                        yesNoValue: null,
-                        textAnswer: "",
-                      }),
-                      ...patch,
-                    },
-                  }))
-                }
-                opdNameFixed={fillingOpd.name}
-                canSelectOpd={false}
-                identity={identityState}
-                onChangeIdentity={(patch) =>
-                  setIdentityState((prev) => ({ ...prev, ...patch }))
-                }
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e1e8f0] bg-white px-6 py-3.5 dark:border-slate-800 dark:bg-slate-900">
-              <button
-                type="button"
-                onClick={() => setFillingAssessment(null)}
-                className="h-[40px] rounded-[8px] border border-[#e1e8f0] bg-white px-4 text-[13px] font-semibold dark:border-slate-700 dark:bg-slate-800"
-              >
-                Batal
-              </button>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  disabled={submittingAnswers}
-                  onClick={() => handleSaveOrSubmitAnswers("DRAF")}
-                  className="inline-flex h-[40px] items-center gap-1.5 rounded-[8px] border border-[#10345b] bg-white px-4 text-[13px] font-semibold text-[#10345b] hover:bg-slate-50 dark:border-blue-400 dark:bg-slate-800 dark:text-blue-300"
-                >
-                  <Save className="h-4 w-4" />
-                  <span>Simpan Draf</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={submittingAnswers}
-                  onClick={() => handleSaveOrSubmitAnswers("DIKIRIM")}
-                  className="inline-flex h-[40px] items-center gap-1.5 rounded-[8px] bg-[#087f80] px-5 text-[13px] font-semibold text-white hover:bg-[#066667]"
-                >
-                  <Send className="h-4 w-4" />
-                  <span>
-                    {submittingAnswers
-                      ? "Mengirim..."
-                      : "Kirim Kuesioner ke BPS"}
-                  </span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 2: Petugas Penilai BPS Review & Pemberian Skor 0-3 per Butir */}
-      {reviewingData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
-          <div className="my-6 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[12px] border border-[#e1e8f0] bg-[#f4f7fb] shadow-2xl dark:border-slate-800 dark:bg-slate-950">
-            <div className="flex items-start justify-between gap-3 border-b border-[#e1e8f0] bg-[#10345b] px-6 py-4 text-white">
-              <div>
-                <Badge variant="teal">
-                  Panel Petugas Penilai BPS · {reviewingData.response.opdName}
-                </Badge>
-                <h3 className="mt-1 text-[17px] font-bold text-white sm:text-[18px]">
-                  Penilaian Skor (0–3) & Arahan Pembinaan —{" "}
-                  {reviewingData.assessment.title}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReviewingData(null)}
-                className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 text-[13px]">
-              {reviewNotice && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 font-medium text-emerald-800">
-                  {reviewNotice}
-                </div>
-              )}
-
-              {/* Ringkasan Kalkulasi Skor Live Petugas Penilai BPS */}
-              {(() => {
-                const catInfo = getReadinessCategory(liveReviewStats.pct);
-                return (
-                  <div className="rounded-[10px] border border-[#cbd8ea] bg-white p-4 shadow-2xs dark:border-slate-700 dark:bg-slate-900">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Kalkulasi Skor Penilai BPS (Bagian F)
-                        </p>
-                        <div className="mt-1 flex flex-wrap items-center gap-2.5">
-                          <span className="text-[20px] font-extrabold text-[#10345b] dark:text-white">
-                            {liveReviewStats.obtained} /{" "}
-                            {liveReviewStats.maxScore} Poin →{" "}
-                            <span className="text-[#087f80] dark:text-teal-400">
-                              {liveReviewStats.pct}%
-                            </span>
-                          </span>
-                          <Badge variant={catInfo.badgeVariant}>
-                            {catInfo.category}
-                          </Badge>
-                          <span className="text-[11.5px] text-slate-500">
-                            ({liveReviewStats.scoredCount}/
-                            {liveReviewStats.totalScoredQ} butir sudah diberi
-                            skor)
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleAutoSuggestScores}
-                        className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-[#087f80] bg-teal-50 px-3 text-[12px] font-semibold text-[#087f80] hover:bg-teal-100 dark:border-teal-700 dark:bg-teal-950/50 dark:text-teal-300"
-                        title="Otomatis memetakan skor awal 0–3 berdasarkan pilihan jawaban OPD, lalu Anda bisa menyesuaikannya per butir setelah mengecek bukti."
-                      >
-                        <Wand2 className="h-3.5 w-3.5" />
-                        <span>Isi Skor Awal Sesuai Pilihan OPD</span>
-                      </button>
-                    </div>
-                    <p className="mt-2 border-t border-[#e5edf7] pt-2 text-[12px] text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                      <strong>Arahan Pembinaan Kategori {catInfo.category}:</strong>{" "}
-                      {catInfo.arahanPembinaan}
-                    </p>
-                  </div>
-                );
-              })()}
-
-              {/* Form Kuesioner Mode Review: Tampilkan Bagian B + 30 Butir dengan Checkbox Skor Penilai (0-3) Interaktif */}
-              {(() => {
-                const reviewAnswersMap: AnswerDraftMap = {};
-                for (const q of reviewingData.assessment.questions) {
-                  const ans = reviewingData.response.answers.find(
-                    (a) => a.questionId === q.id
-                  );
-                  reviewAnswersMap[q.id] = {
-                    scaleValue: ans?.scaleValue ?? null,
-                    yesNoValue: ans?.yesNoValue ?? null,
-                    textAnswer: ans?.textAnswer || "",
-                  };
-                }
-                const parsedId = parseIdentityFromSummary(
-                  reviewingData.response.summaryNotes
-                );
-                return (
-                  <AssessmentKuesionerForm
-                    mode="review"
-                    questions={reviewingData.assessment.questions}
-                    answers={reviewAnswersMap}
-                    opdNameFixed={reviewingData.response.opdName}
-                    identity={parsedId}
-                    assessorScores={assessorScores}
-                    onChangeAssessorScore={(questionId, sc) =>
-                      setAssessorScores((prev) => ({
-                        ...prev,
-                        [questionId]: sc,
-                      }))
-                    }
-                  />
-                );
-              })()}
-
-              {/* Bagian G: Pilih Cepat Rekomendasi Pembinaan & Form Simpan Penilaian */}
-              <div className="rounded-[10px] border border-[#cbd8ea] bg-white p-4 space-y-3 dark:border-slate-700 dark:bg-slate-900">
-                <div className="rounded-lg border border-[#d0e2ff] bg-[#ebf3ff]/40 p-3 dark:border-blue-900 dark:bg-blue-950/30">
-                  <p className="text-[12px] font-bold text-[#10345b] dark:text-blue-300">
-                    Sisipkan Bentuk Pembinaan yang Disarankan (Bagian G
-                    Instrumen):
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {ARAH_PEMBINAAN_RECOMMENDATIONS.map((rec, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() =>
-                          setPembinaFeedbackInput((prev) =>
-                            prev.includes(rec.rekomendasi)
-                              ? prev
-                              : `${prev ? `${prev}\n• ` : "• "}[${
-                                  rec.temuan
-                                }] ${rec.rekomendasi}`
-                          )
-                        }
-                        className="rounded-md border border-[#e1e8f0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#142b45] hover:border-[#1557b0] hover:text-[#1557b0] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                      >
-                        + {rec.temuan}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <form onSubmit={handleReviewSubmit} className="space-y-3">
-                  <div>
-                    <label className="block font-bold text-[#142b45] dark:text-white">
-                      Arahan Pembinaan & Tindak Lanjut Pembina Sektoral BPS
-                    </label>
-                    <textarea
-                      rows={3}
-                      required
-                      value={pembinaFeedbackInput}
-                      onChange={(e) => setPembinaFeedbackInput(e.target.value)}
-                      placeholder="Tuliskan arahan pembinaan berdasarkan hasil telaah jawaban, bukti dukung, dan kategori kesiapan OPD..."
-                      className="mt-1.5 w-full rounded-[8px] border border-[#cbd8ea] p-3 text-[13px] dark:border-slate-700 dark:bg-slate-800"
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setReviewingData(null)}
-                      className="h-[40px] rounded-[8px] border border-[#e1e8f0] px-4 font-semibold"
-                    >
-                      Tutup
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={savingReview}
-                      className="h-[40px] rounded-[8px] bg-[#087f80] px-5 font-semibold text-white hover:bg-[#066667]"
-                    >
-                      {savingReview
-                        ? "Menyimpan Skor & Arahan..."
-                        : "Simpan Skor (0–3) & Arahan Pembinaan"}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL 3: Create New Assessment Builder (Pembina Sektoral BPS & Superadmin) */}
+      {/* MODAL: Create New Assessment Builder (Pembina Sektoral BPS & Superadmin) */}
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
           <div className="my-8 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[12px] border border-[#e1e8f0] bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
