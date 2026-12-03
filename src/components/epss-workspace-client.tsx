@@ -1303,34 +1303,21 @@ export function EpssWorkspaceClient({
       {uploadModalIndicator && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 overflow-y-auto">
           <div className="my-8 w-full max-w-xl rounded-[12px] border border-[#e1e8f0] bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex items-start justify-between gap-3 border-b border-[#e1e8f0] pb-4 dark:border-slate-800">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Badge variant="secondary">
-                    Indikator {uploadModalIndicator.code} ·{" "}
-                    {selectedOpd.shortName}
-                  </Badge>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setRubricModalIndicator(uploadModalIndicator)
-                    }
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#087f80] hover:underline dark:text-teal-400"
-                  >
-                    <Info className="h-3 w-3" />
-                    <span>Lihat Kriteria Rubrik</span>
-                  </button>
-                </div>
-                <h3 className="mt-1.5 text-[17px] font-bold text-[#142b45] dark:text-white">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3.5 dark:border-slate-800">
+              <div className="min-w-0">
+                <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+                  Indikator {uploadModalIndicator.code} · {selectedOpd.shortName}
+                </p>
+                <h3 className="mt-0.5 text-[16px] font-semibold text-[#142b45] dark:text-white">
                   {uploadModalIndicator.name}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setUploadModalIndicator(null)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
@@ -1444,6 +1431,69 @@ export function EpssWorkspaceClient({
                   ))}
                 </div>
               </div>
+
+              {/* Penjelasan & Kriteria Penilaian EPSS sesuai Level yang Dipilih */}
+              {(() => {
+                const levelCriteriaMap: Record<
+                  number,
+                  { title: string; text: string }
+                > = {
+                  1: {
+                    title: "Level 1 — Rintisan",
+                    text: uploadModalIndicator.level1Criteria,
+                  },
+                  2: {
+                    title: "Level 2 — Terkelola",
+                    text: uploadModalIndicator.level2Criteria,
+                  },
+                  3: {
+                    title: "Level 3 — Terdefinisi",
+                    text: uploadModalIndicator.level3Criteria,
+                  },
+                  4: {
+                    title: "Level 4 — Terpadu dan Terukur",
+                    text: uploadModalIndicator.level4Criteria,
+                  },
+                  5: {
+                    title: "Level 5 — Optimum",
+                    text: uploadModalIndicator.level5Criteria,
+                  },
+                };
+                const selectedCriteria =
+                  levelCriteriaMap[uploadSelfScore] || levelCriteriaMap[3];
+
+                return (
+                  <div className="rounded-[8px] border border-slate-200 bg-slate-50/90 p-3.5 text-[12px] dark:border-slate-800 dark:bg-slate-800/60">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#10345b] dark:text-blue-300">
+                        Penjelasan Kriteria {selectedCriteria.title}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRubricModalIndicator(uploadModalIndicator)
+                        }
+                        className="shrink-0 text-[11.5px] font-medium text-[#087f80] hover:underline dark:text-teal-400"
+                      >
+                        Lihat semua level (1–5)
+                      </button>
+                    </div>
+                    <p className="mt-1.5 whitespace-pre-line leading-relaxed text-slate-700 dark:text-slate-300">
+                      {selectedCriteria.text}
+                    </p>
+                    {uploadModalIndicator.notes && (
+                      <div className="mt-2.5 border-t border-slate-200/80 pt-2 text-[11.5px] leading-relaxed text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                        <span className="font-semibold text-[#142b45] dark:text-slate-200">
+                          Penjelasan Indikator:{" "}
+                        </span>
+                        <span className="whitespace-pre-line">
+                          {uploadModalIndicator.notes}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Unggah Berkas Bukti */}
               <div>

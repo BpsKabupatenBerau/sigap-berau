@@ -858,60 +858,22 @@ export const ASSESSMENT_PRESET_TEMPLATES: AssessmentPresetTemplate[] = [
 
 export async function ensureDefaultAssessmentsSeeded() {
   try {
-    const [pembinaUser, opds, existingAssessments] = await Promise.all([
+    const existingCount = await prisma.assessment.count();
+    // Jangan mengubah atau menghapus paket asesmen yang sudah ada di database deploy
+    if (existingCount > 0) {
+      return;
+    }
+
+    const [pembinaUser, opds] = await Promise.all([
       prisma.user.findFirst({
         where: {
           role: { in: ["PEMBINA_SEKTORAL", "SUPERADMIN"] },
         },
       }),
       prisma.opd.findMany({ orderBy: { code: "asc" } }),
-      prisma.assessment.findMany({ select: { id: true, title: true } }),
     ]);
 
-    const wrongJuknis = existingAssessments.filter(
-      (a) =>
-        a.title.includes("38 Indikator") ||
-        a.title.includes("Petunjuk Teknis Penilaian EPSS")
-    );
-    for (const item of wrongJuknis) {
-      await prisma.assessment.delete({ where: { id: item.id } });
-    }
-
     const mainPreset = ASSESSMENT_PRESET_TEMPLATES[0];
-    const existingMain = existingAssessments.find(
-      (a) =>
-        a.title.includes("Pemahaman dan Kesiapan OPD") ||
-        a.title.includes("Instrumen Assessment") ||
-        a.title.includes("Kuesioner Assessment")
-    );
-
-    if (existingMain) {
-      await prisma.assessment.update({
-        where: { id: existingMain.id },
-        data: {
-          title: mainPreset.name,
-          category: mainPreset.category,
-          description: mainPreset.description,
-        },
-      });
-      for (const presetQ of mainPreset.questions) {
-        await prisma.assessmentQuestion.updateMany({
-          where: {
-            assessmentId: existingMain.id,
-            order: presetQ.order,
-          },
-          data: {
-            domainCode: presetQ.domainCode,
-            indicatorRef: presetQ.indicatorRef,
-            questionText: presetQ.questionText,
-            helpText: presetQ.helpText,
-            questionType: presetQ.questionType,
-            weight: presetQ.weight,
-          },
-        });
-      }
-      return;
-    }
 
     const createdMain = await prisma.assessment.create({
       data: {

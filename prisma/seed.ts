@@ -69,7 +69,24 @@ function generateSamplePdfBuffer(title: string, subtitle: string, bodyLines: str
 }
 
 async function main() {
-  console.log("Memulai seeding database SIGAP BERAU...");
+  console.log("Memeriksa status database SIGAP BERAU sebelum seeding...");
+
+  // PERLINDUNGAN DATA PRODUKSI:
+  // Jangan pernah menghapus atau menimpa data yang sudah ada di database.
+  const [existingUsers, existingOpds, existingIndicators] = await Promise.all([
+    prisma.user.count(),
+    prisma.opd.count(),
+    prisma.epssIndicator.count(),
+  ]);
+
+  if (existingUsers > 0 || existingOpds > 0 || existingIndicators > 0) {
+    console.log(
+      `[SEED DILEWATI] Database sudah berisi data (${existingUsers} akun, ${existingOpds} OPD, ${existingIndicators} indikator EPSS). Data yang sudah di-deploy tidak diubah.`
+    );
+    return;
+  }
+
+  console.log("Database masih kosong. Memulai seeding awal SIGAP BERAU...");
 
   // Ensure upload and materi directories exist and contain valid sample PDFs
   const uploadDir = path.join(process.cwd(), "public", "uploads", "epss");
@@ -162,18 +179,8 @@ async function main() {
     );
   }
 
-  // Clean existing records in reverse dependency order
-  await prisma.epssReviewComment.deleteMany();
-  await prisma.epssDocument.deleteMany();
-  await prisma.epssSubmission.deleteMany();
-  await prisma.epssIndicator.deleteMany();
-  await prisma.epssAspect.deleteMany();
-  await prisma.epssDomain.deleteMany();
-  await prisma.epssPeriod.deleteMany();
-  await prisma.coachingSchedule.deleteMany();
-  await prisma.learningMaterial.deleteMany();
-  await prisma.user.deleteMany();
-  await prisma.opd.deleteMany();
+  // Seeding hanya berjalan saat database masih kosong (dijaga oleh guard di awal main).
+  // Tidak ada operasi deleteMany() agar data yang sudah terdaftar tidak pernah terhapus.
 
   // 1. Seed Periods
   await prisma.epssPeriod.createMany({
