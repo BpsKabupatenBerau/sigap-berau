@@ -212,7 +212,7 @@ export function DashboardShell({
     },
     {
       href: "/dashboard/users",
-      label: "Pengguna",
+      label: "Pengguna & OPD",
       icon: Users,
       exact: false,
       show: realUser.role === "SUPERADMIN",
@@ -389,8 +389,8 @@ export function DashboardShell({
                 effectiveUser.role === "SUPERADMIN"
                   ? "default"
                   : effectiveUser.role === "PEMBINA_SEKTORAL"
-                  ? "teal"
-                  : "secondary"
+                    ? "teal"
+                    : "secondary"
               }
               className="hidden sm:inline-flex"
             >
@@ -484,16 +484,15 @@ export function DashboardShell({
                           onClick={() =>
                             setNotifFilter(
                               tab.key as
-                                | "ALL"
-                                | "EPSS_SUBMISSION"
-                                | "ASSESSMENT_SUBMISSION"
+                              | "ALL"
+                              | "EPSS_SUBMISSION"
+                              | "ASSESSMENT_SUBMISSION"
                             )
                           }
-                          className={`rounded-md px-2.5 py-1 font-medium transition ${
-                            notifFilter === tab.key
-                              ? "bg-slate-100 text-[#142b45] dark:bg-slate-800 dark:text-white"
-                              : "text-slate-500 hover:text-[#142b45] dark:text-slate-400"
-                          }`}
+                          className={`rounded-md px-2.5 py-1 font-medium transition ${notifFilter === tab.key
+                            ? "bg-slate-100 text-[#142b45] dark:bg-slate-800 dark:text-white"
+                            : "text-slate-500 hover:text-[#142b45] dark:text-slate-400"
+                            }`}
                         >
                           {tab.label}
                         </button>
@@ -514,11 +513,10 @@ export function DashboardShell({
                                 }
                                 setNotifOpen(false);
                               }}
-                              className={`block px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${
-                                isUnread
-                                  ? "bg-blue-50/40 dark:bg-blue-950/20"
-                                  : ""
-                              }`}
+                              className={`block px-4 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60 ${isUnread
+                                ? "bg-blue-50/40 dark:bg-blue-950/20"
+                                : ""
+                                }`}
                             >
                               <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
                                 <span className="font-medium text-slate-600 dark:text-slate-300">
@@ -686,11 +684,10 @@ export function DashboardShell({
 
             {profileFeedback && (
               <div
-                className={`mt-4 rounded-lg border px-3 py-2.5 text-[12.5px] font-medium ${
-                  profileFeedback.type === "success"
-                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                    : "border-rose-200 bg-rose-50 text-rose-800"
-                }`}
+                className={`mt-4 rounded-lg border px-3 py-2.5 text-[12.5px] font-medium ${profileFeedback.type === "success"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-800"
+                  }`}
               >
                 {profileFeedback.text}
               </div>

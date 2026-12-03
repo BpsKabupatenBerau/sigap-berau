@@ -45,7 +45,25 @@ export default async function UsersManagementPage() {
     }),
     prisma.opd.findMany({
       orderBy: { code: "asc" },
-      select: { id: true, code: true, name: true, shortName: true },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        shortName: true,
+        category: true,
+        activity1Name: true,
+        activity2Name: true,
+        email: true,
+        phone: true,
+        address: true,
+        _count: {
+          select: {
+            users: true,
+            submissions: true,
+            assessmentResponses: true,
+          },
+        },
+      },
     }),
   ]);
 

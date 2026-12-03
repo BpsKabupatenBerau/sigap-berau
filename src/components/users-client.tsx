@@ -14,6 +14,9 @@ import {
   Upload,
   KeyRound,
   Trash2,
+  Building2,
+  Pencil,
+  Plus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { UserRole, getRoleLabel } from "@/lib/roles";
@@ -32,6 +35,24 @@ export interface ManagedUserItem {
   opdShortName: string | null;
 }
 
+export interface ManagedOpdItem {
+  id: string;
+  code: string;
+  name: string;
+  shortName: string;
+  category: string;
+  activity1Name: string | null;
+  activity2Name: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  _count: {
+    users: number;
+    submissions: number;
+    assessmentResponses: number;
+  };
+}
+
 export function UsersClient({
   users,
   opds,
@@ -40,15 +61,36 @@ export function UsersClient({
   isImpersonating,
 }: {
   users: ManagedUserItem[];
-  opds: Array<{ id: string; code: string; name: string; shortName: string }>;
+  opds: ManagedOpdItem[];
   realUserId: string;
   activeEffectiveUserId: string;
   isImpersonating: boolean;
 }) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = React.useState<"users" | "opds">("users");
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState("ALL");
+  const [opdSearch, setOpdSearch] = React.useState("");
   const [showCreateModal, setShowCreateModal] = React.useState(false);
+
+  // OPD create/edit modal state
+  const [showOpdModal, setShowOpdModal] = React.useState(false);
+  const [editingOpdId, setEditingOpdId] = React.useState<string | null>(null);
+  const [opdFormCode, setOpdFormCode] = React.useState("");
+  const [opdFormName, setOpdFormName] = React.useState("");
+  const [opdFormShortName, setOpdFormShortName] = React.useState("");
+  const [opdFormCategory, setOpdFormCategory] = React.useState("Dinas Daerah");
+  const [opdFormActivity1, setOpdFormActivity1] = React.useState("");
+  const [opdFormActivity2, setOpdFormActivity2] = React.useState("");
+  const [opdFormEmail, setOpdFormEmail] = React.useState("");
+  const [opdFormPhone, setOpdFormPhone] = React.useState("");
+  const [opdFormAddress, setOpdFormAddress] = React.useState("");
+  const [savingOpd, setSavingOpd] = React.useState(false);
+  const [deletingOpdId, setDeletingOpdId] = React.useState<string | null>(null);
+  const [opdFeedback, setOpdFeedback] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
 
   // Excel import modal state
   const [showExcelModal, setShowExcelModal] = React.useState(false);
@@ -287,36 +329,182 @@ export function UsersClient({
     }
   }
 
+  const filteredOpds = opds.filter((o) => {
+    const q = opdSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      o.name.toLowerCase().includes(q) ||
+      o.shortName.toLowerCase().includes(q) ||
+      o.code.toLowerCase().includes(q) ||
+      o.category.toLowerCase().includes(q)
+    );
+  });
+
+  function openCreateOpdModal() {
+    setEditingOpdId(null);
+    setOpdFormCode("");
+    setOpdFormName("");
+    setOpdFormShortName("");
+    setOpdFormCategory("Dinas Daerah");
+    setOpdFormActivity1("");
+    setOpdFormActivity2("");
+    setOpdFormEmail("");
+    setOpdFormPhone("");
+    setOpdFormAddress("");
+    setOpdFeedback(null);
+    setShowOpdModal(true);
+  }
+
+  function openEditOpdModal(opd: ManagedOpdItem) {
+    setEditingOpdId(opd.id);
+    setOpdFormCode(opd.code);
+    setOpdFormName(opd.name);
+    setOpdFormShortName(opd.shortName);
+    setOpdFormCategory(opd.category || "Dinas Daerah");
+    setOpdFormActivity1(opd.activity1Name || "");
+    setOpdFormActivity2(opd.activity2Name || "");
+    setOpdFormEmail(opd.email || "");
+    setOpdFormPhone(opd.phone || "");
+    setOpdFormAddress(opd.address || "");
+    setOpdFeedback(null);
+    setShowOpdModal(true);
+  }
+
+  async function handleSaveOpd(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingOpd(true);
+    setOpdFeedback(null);
+    try {
+      const method = editingOpdId ? "PATCH" : "POST";
+      const res = await fetch("/api/opd", {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingOpdId,
+          code: opdFormCode,
+          name: opdFormName,
+          shortName: opdFormShortName,
+          category: opdFormCategory,
+          activity1Name: opdFormActivity1,
+          activity2Name: opdFormActivity2,
+          email: opdFormEmail,
+          phone: opdFormPhone,
+          address: opdFormAddress,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setOpdFeedback({
+          type: "error",
+          text: data.error || "Gagal menyimpan data OPD.",
+        });
+        return;
+      }
+
+      setOpdFeedback({
+        type: "success",
+        text: data.message || "Data OPD berhasil disimpan.",
+      });
+      router.refresh();
+      setTimeout(() => {
+        setShowOpdModal(false);
+        setOpdFeedback(null);
+      }, 700);
+    } finally {
+      setSavingOpd(false);
+    }
+  }
+
+  async function handleDeleteOpd(opd: ManagedOpdItem) {
+    if (!window.confirm(`Hapus OPD "${opd.name}" (${opd.shortName})?`)) {
+      return;
+    }
+    setDeletingOpdId(opd.id);
+    try {
+      const res = await fetch(`/api/opd?id=${encodeURIComponent(opd.id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.alert(data.error || "Gagal menghapus OPD.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setDeletingOpdId(null);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-[1160px] space-y-5">
-      {/* Header 1 Baris */}
+      {/* Header 1 Baris + Tab Switcher Pengguna / Daftar OPD */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
-          Pengguna
-        </h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
+            Pengguna & OPD
+          </h1>
+
+          <div className="inline-flex rounded-[8px] border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setActiveTab("users")}
+              className={`rounded-[6px] px-3 py-1 text-[12.5px] font-medium transition ${
+                activeTab === "users"
+                  ? "bg-[#10345b] text-white dark:bg-[#1557b0]"
+                  : "text-slate-600 hover:text-[#142b45] dark:text-slate-400 dark:hover:text-white"
+              }`}
+            >
+              Pengguna ({users.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("opds")}
+              className={`rounded-[6px] px-3 py-1 text-[12.5px] font-medium transition ${
+                activeTab === "opds"
+                  ? "bg-[#10345b] text-white dark:bg-[#1557b0]"
+                  : "text-slate-600 hover:text-[#142b45] dark:text-slate-400 dark:hover:text-white"
+              }`}
+            >
+              Daftar OPD ({opds.length})
+            </button>
+          </div>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setExcelFile(null);
-              setExcelFeedback(null);
-              setShowExcelModal(true);
-            }}
-            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            <span>Impor Excel</span>
-          </button>
+          {activeTab === "users" ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setExcelFile(null);
+                  setExcelFeedback(null);
+                  setShowExcelModal(true);
+                }}
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Impor Excel</span>
+              </button>
 
-          <button
-            type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            <span>Pengguna</span>
-          </button>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(true)}
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>Pengguna</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={openCreateOpdModal}
+              className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tambah OPD</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -343,18 +531,129 @@ export function UsersClient({
         <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex items-center justify-between text-[12px]">
             <span className="text-slate-500 dark:text-slate-400">
-              Operator OPD
+              OPD Terdaftar
             </span>
-            <span className="text-slate-400">{opds.length} OPD</span>
+            <span className="text-slate-400">
+              {users.filter((u) => u.role === "OPERATOR_OPD").length} operator
+            </span>
           </div>
           <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
-            {users.filter((u) => u.role === "OPERATOR_OPD").length}
+            {opds.length}
           </p>
         </div>
       </div>
 
-      {/* Users Table */}
-      <div className="rounded-[12px] border border-[#e1e8f0] bg-white dark:border-slate-800 dark:bg-slate-900">
+      {activeTab === "opds" ? (
+        /* Tab Daftar & Pengaturan Nama OPD */
+        <div className="overflow-hidden rounded-[12px] border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/90 p-3.5 dark:border-slate-800">
+            <div className="relative w-full sm:w-[300px]">
+              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={opdSearch}
+                onChange={(e) => setOpdSearch(e.target.value)}
+                placeholder="Cari nama, singkatan, atau kode OPD..."
+                className="h-[36px] w-full rounded-[8px] border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-[13px] focus:border-[#1557b0] focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+              />
+            </div>
+            <span className="text-[12px] text-slate-500 dark:text-slate-400">
+              Perubahan nama OPD otomatis berlaku di seluruh portal.
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-slate-100 bg-slate-50/70 text-[11.5px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                  <th className="px-5 py-3">Kode</th>
+                  <th className="px-4 py-3">Nama OPD</th>
+                  <th className="px-4 py-3">Singkatan</th>
+                  <th className="hidden px-4 py-3 lg:table-cell">
+                    Lokus Kegiatan
+                  </th>
+                  <th className="px-4 py-3 text-center">Akun</th>
+                  <th className="px-5 py-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredOpds.map((opd) => (
+                  <tr
+                    key={opd.id}
+                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                  >
+                    <td className="whitespace-nowrap px-5 py-3.5 font-mono text-[12px] text-slate-500">
+                      {opd.code}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <p className="font-medium text-[#142b45] dark:text-white">
+                        {opd.name}
+                      </p>
+                      <p className="text-[11.5px] text-slate-400">
+                        {opd.category}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5">
+                      <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2 py-0.5 text-[12px] font-medium text-[#142b45] dark:bg-slate-800 dark:text-slate-200">
+                        <Building2 className="h-3 w-3 text-[#1557b0]" />
+                        <span>{opd.shortName}</span>
+                      </span>
+                    </td>
+                    <td className="hidden max-w-[260px] px-4 py-3.5 text-[12px] text-slate-500 lg:table-cell dark:text-slate-400">
+                      {opd.activity1Name || opd.activity2Name ? (
+                        <>
+                          <p className="truncate">{opd.activity1Name || "-"}</p>
+                          <p className="truncate text-slate-400">
+                            {opd.activity2Name || "-"}
+                          </p>
+                        </>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3.5 text-center text-[12.5px] font-medium text-slate-600 dark:text-slate-300">
+                      {opd._count.users}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEditOpdModal(opd)}
+                          className="inline-flex h-[32px] items-center gap-1 rounded-[7px] border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                        >
+                          <Pencil className="h-3.5 w-3.5 text-[#1557b0]" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingOpdId === opd.id}
+                          onClick={() => handleDeleteOpd(opd)}
+                          title="Hapus OPD"
+                          className="inline-flex h-[32px] w-[32px] items-center justify-center rounded-[7px] border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {filteredOpds.length === 0 && (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="px-5 py-10 text-center text-slate-400"
+                    >
+                      Tidak ada OPD yang cocok.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* Users Table */
+        <div className="rounded-[12px] border border-[#e1e8f0] bg-white dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e1e8f0] p-4 dark:border-slate-800">
           <div className="relative w-full sm:w-[320px]">
             <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
@@ -526,6 +825,191 @@ export function UsersClient({
           </table>
         </div>
       </div>
+      )}
+
+      {/* Modal Tambah / Edit Nama & Info OPD */}
+      {showOpdModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 overflow-y-auto"
+          onClick={() => setShowOpdModal(false)}
+        >
+          <div
+            className="my-8 w-full max-w-lg rounded-[12px] border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h3 className="text-[16px] font-semibold text-[#142b45] dark:text-white">
+                {editingOpdId ? "Edit OPD" : "Tambah OPD"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowOpdModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {opdFeedback && (
+              <div
+                className={`mt-4 rounded-lg border px-3 py-2.5 text-[12px] font-medium ${
+                  opdFeedback.type === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-rose-200 bg-rose-50 text-rose-800"
+                }`}
+              >
+                {opdFeedback.text}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSaveOpd}
+              className="mt-4 space-y-3.5 text-[13px]"
+            >
+              <div>
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Nama Lengkap OPD
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={opdFormName}
+                  onChange={(e) => setOpdFormName(e.target.value)}
+                  placeholder="Contoh: Dinas Kesehatan Kabupaten Berau"
+                  className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Singkatan OPD
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={opdFormShortName}
+                    onChange={(e) => setOpdFormShortName(e.target.value)}
+                    placeholder="Contoh: Dinkes Berau"
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Kode OPD{" "}
+                    <span className="font-normal text-slate-400">
+                      (opsional)
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    value={opdFormCode}
+                    onChange={(e) => setOpdFormCode(e.target.value)}
+                    placeholder="Otomatis: OPD-6405-..."
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 font-mono text-[12.5px] dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Kategori
+                </label>
+                <input
+                  type="text"
+                  value={opdFormCategory}
+                  onChange={(e) => setOpdFormCategory(e.target.value)}
+                  placeholder="Dinas Daerah / Badan Daerah / Walidata Daerah"
+                  className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Lokus Kegiatan 1{" "}
+                    <span className="font-normal text-slate-400">
+                      (opsional)
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    value={opdFormActivity1}
+                    onChange={(e) => setOpdFormActivity1(e.target.value)}
+                    placeholder="Nama kegiatan statistik 1"
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Lokus Kegiatan 2{" "}
+                    <span className="font-normal text-slate-400">
+                      (opsional)
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    value={opdFormActivity2}
+                    onChange={(e) => setOpdFormActivity2(e.target.value)}
+                    placeholder="Nama kegiatan statistik 2"
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Email Instansi{" "}
+                    <span className="font-normal text-slate-400">
+                      (opsional)
+                    </span>
+                  </label>
+                  <input
+                    type="email"
+                    value={opdFormEmail}
+                    onChange={(e) => setOpdFormEmail(e.target.value)}
+                    placeholder="opd@beraukab.go.id"
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Telepon{" "}
+                    <span className="font-normal text-slate-400">
+                      (opsional)
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    value={opdFormPhone}
+                    onChange={(e) => setOpdFormPhone(e.target.value)}
+                    placeholder="(0554) ..."
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setShowOpdModal(false)}
+                  className="h-[36px] rounded-lg px-4 text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingOpd}
+                  className="h-[36px] rounded-lg bg-[#10345b] px-4 text-[12.5px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50"
+                >
+                  {savingOpd ? "Menyimpan..." : "Simpan"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal 1: Reset Kata Sandi Pengguna */}
       {resetTargetUser && (
