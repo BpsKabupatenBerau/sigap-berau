@@ -37,6 +37,8 @@ model User {
   jabatan             String?
   phone               String?
   isActive            Boolean              @default(true)
+  approvalStatus      String               @default("APPROVED") // APPROVED | PENDING | REJECTED
+  requestedOpdName    String?
   opdId               String?
   opd                 Opd?                 @relation(fields: [opdId], references: [id], onDelete: SetNull)
   uploadedDocs        EpssDocument[]
@@ -263,4 +265,11 @@ model AssessmentAnswer {
 
   @@unique([responseId, questionId])
 }
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
 

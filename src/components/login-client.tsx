@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, Check, ArrowRight, ClipboardList } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-export function LoginClient() {
+export function LoginClient({
+  registrationOpen = true,
+}: {
+  registrationOpen?: boolean;
+}) {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -198,6 +202,18 @@ export function LoginClient() {
               <ArrowRight className="h-4 w-4" />
             </button>
           </form>
+
+          {registrationOpen && (
+            <p className="mt-4 text-center text-[13px] text-slate-500 dark:text-slate-400">
+              Belum punya akun?{" "}
+              <Link
+                href="/register"
+                className="font-semibold text-[#1557b0] hover:underline dark:text-blue-400"
+              >
+                Buat akun baru
+              </Link>
+            </p>
+          )}
 
           <div className="mt-6 border-t border-slate-100 pt-5 dark:border-slate-800">
             <Link

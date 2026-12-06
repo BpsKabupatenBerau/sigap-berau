@@ -17,9 +17,13 @@ import {
   Building2,
   Pencil,
   Plus,
+  Check,
+  Clock,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { UserRole, getRoleLabel } from "@/lib/roles";
+import { formatDateId } from "@/lib/utils";
+import type { RegistrationMode } from "@/lib/registration-settings";
 
 export interface ManagedUserItem {
   id: string;
@@ -30,6 +34,9 @@ export interface ManagedUserItem {
   jabatan: string | null;
   phone: string | null;
   isActive: boolean;
+  approvalStatus: string;
+  requestedOpdName: string | null;
+  createdAt: string;
   opdId: string | null;
   opdName: string | null;
   opdShortName: string | null;
@@ -56,18 +63,33 @@ export interface ManagedOpdItem {
 export function UsersClient({
   users,
   opds,
+  initialRegistrationMode,
   realUserId,
   activeEffectiveUserId,
   isImpersonating,
 }: {
   users: ManagedUserItem[];
   opds: ManagedOpdItem[];
+  initialRegistrationMode: RegistrationMode;
   realUserId: string;
   activeEffectiveUserId: string;
   isImpersonating: boolean;
 }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = React.useState<"users" | "opds">("users");
+  const [activeTab, setActiveTab] = React.useState<
+    "users" | "pending" | "opds"
+  >("users");
+  const [registrationMode, setRegistrationMode] =
+    React.useState<RegistrationMode>(initialRegistrationMode);
+  const [updatingMode, setUpdatingMode] = React.useState(false);
+  const [modeNotice, setModeNotice] = React.useState<string | null>(null);
+  const [pendingOpdMap, setPendingOpdMap] = React.useState<
+    Record<string, string>
+  >({});
+  const [processingPendingId, setProcessingPendingId] = React.useState<
+    string | null
+  >(null);
+  const [approvingAll, setApprovingAll] = React.useState(false);
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState("ALL");
   const [opdSearch, setOpdSearch] = React.useState("");
@@ -132,7 +154,10 @@ export function UsersClient({
   const [error, setError] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState<string | null>(null);
 
-  const filtered = users.filter((u) => {
+  const pendingUsers = users.filter((u) => u.approvalStatus === "PENDING");
+  const approvedUsers = users.filter((u) => u.approvalStatus !== "PENDING");
+
+  const filtered = approvedUsers.filter((u) => {
     const matchSearch =
       u.name.toLowerCase().includes(search.toLowerCase()) ||
       u.email.toLowerCase().includes(search.toLowerCase()) ||
@@ -143,6 +168,111 @@ export function UsersClient({
     const matchRole = roleFilter === "ALL" || u.role === roleFilter;
     return matchSearch && matchRole;
   });
+
+  async function handleChangeRegistrationMode(nextMode: RegistrationMode) {
+    if (nextMode === registrationMode || updatingMode) return;
+    const prevMode = registrationMode;
+    setRegistrationMode(nextMode);
+    setUpdatingMode(true);
+    setModeNotice(null);
+    try {
+      const res = await fetch("/api/users/registrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "SET_MODE", mode: nextMode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRegistrationMode(prevMode);
+        setModeNotice(data.error || "Gagal memperbarui mode pendaftaran.");
+        return;
+      }
+      setModeNotice(data.message || "Mode pendaftaran diperbarui.");
+      router.refresh();
+    } finally {
+      setUpdatingMode(false);
+    }
+  }
+
+  async function handleApproveOne(user: ManagedUserItem) {
+    setProcessingPendingId(user.id);
+    setModeNotice(null);
+    try {
+      const chosenOpdId =
+        pendingOpdMap[user.id] ?? user.opdId ?? "AUTO_CREATE";
+      const res = await fetch("/api/users/registrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "APPROVE_ONE",
+          userId: user.id,
+          opdId: chosenOpdId,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.alert(data.error || "Gagal menyetujui pendaftar.");
+        return;
+      }
+      setModeNotice(data.message || `Akun ${user.name} disetujui.`);
+      router.refresh();
+    } finally {
+      setProcessingPendingId(null);
+    }
+  }
+
+  async function handleApproveAll() {
+    if (pendingUsers.length === 0) return;
+    if (
+      !window.confirm(
+        `Setujui dan aktifkan seluruh ${pendingUsers.length} akun yang menunggu konfirmasi?`
+      )
+    ) {
+      return;
+    }
+    setApprovingAll(true);
+    setModeNotice(null);
+    try {
+      const res = await fetch("/api/users/registrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "APPROVE_ALL" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.alert(data.error || "Gagal menyetujui semua pendaftar.");
+        return;
+      }
+      setModeNotice(data.message || "Semua pendaftaran disetujui.");
+      router.refresh();
+    } finally {
+      setApprovingAll(false);
+    }
+  }
+
+  async function handleRejectOne(user: ManagedUserItem) {
+    if (!window.confirm(`Tolak dan hapus pendaftaran "${user.name}" (${user.email})?`)) {
+      return;
+    }
+    setProcessingPendingId(user.id);
+    setModeNotice(null);
+    try {
+      const res = await fetch("/api/users/registrations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "REJECT_ONE", userId: user.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        window.alert(data.error || "Gagal menolak pendaftar.");
+        return;
+      }
+      setModeNotice(data.message || `Pendaftaran ${user.name} ditolak.`);
+      router.refresh();
+    } finally {
+      setProcessingPendingId(null);
+    }
+  }
 
   async function handleImpersonate(targetUserId: string) {
     const res = await fetch("/api/auth/impersonate", {
@@ -437,7 +567,7 @@ export function UsersClient({
 
   return (
     <div className="mx-auto max-w-[1160px] space-y-5">
-      {/* Header 1 Baris + Tab Switcher Pengguna / Daftar OPD */}
+      {/* Header 1 Baris + Tab Switcher Pengguna / Menunggu / Daftar OPD */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
@@ -454,7 +584,29 @@ export function UsersClient({
                   : "text-slate-600 hover:text-[#142b45] dark:text-slate-400 dark:hover:text-white"
               }`}
             >
-              Pengguna ({users.length})
+              Pengguna ({approvedUsers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("pending")}
+              className={`inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-[12.5px] font-medium transition ${
+                activeTab === "pending"
+                  ? "bg-[#10345b] text-white dark:bg-[#1557b0]"
+                  : "text-slate-600 hover:text-[#142b45] dark:text-slate-400 dark:hover:text-white"
+              }`}
+            >
+              <span>Menunggu</span>
+              {pendingUsers.length > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.2 text-[10.5px] font-bold ${
+                    activeTab === "pending"
+                      ? "bg-white/20 text-white"
+                      : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                  }`}
+                >
+                  {pendingUsers.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -495,6 +647,22 @@ export function UsersClient({
                 <span>Pengguna</span>
               </button>
             </>
+          ) : activeTab === "pending" ? (
+            pendingUsers.length > 0 && (
+              <button
+                type="button"
+                disabled={approvingAll}
+                onClick={handleApproveAll}
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#087f80] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#066667] disabled:opacity-50"
+              >
+                <Check className="h-4 w-4" />
+                <span>
+                  {approvingAll
+                    ? "Memproses..."
+                    : `Terima Semua (${pendingUsers.length})`}
+                </span>
+              </button>
+            )
           ) : (
             <button
               type="button"
@@ -508,23 +676,102 @@ export function UsersClient({
         </div>
       </div>
 
-      {/* Ringkasan Angka Ringkas */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[12px] text-slate-500 dark:text-slate-400">
-            Total Akun
+      {/* Pengaturan Mode Pendaftaran Akun Baru */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-[#142b45] dark:text-white">
+            Pendaftaran Akun Baru
           </p>
-          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
-            {users.length}
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            {registrationMode === "AUTO_APPROVE"
+              ? "Pendaftar baru langsung aktif tanpa konfirmasi."
+              : registrationMode === "MANUAL_APPROVAL"
+              ? "Pendaftar baru masuk antrean Menunggu untuk dikonfirmasi satu-satu atau diterima semua."
+              : "Halaman pendaftaran (/register) ditutup sementara."}
           </p>
         </div>
+
+        <div className="inline-flex rounded-[8px] border border-slate-200 bg-slate-50 p-0.5 text-[12px] font-medium dark:border-slate-700 dark:bg-slate-800">
+          {(
+            [
+              { id: "CLOSED", label: "Ditutup" },
+              { id: "MANUAL_APPROVAL", label: "Konfirmasi Satu-Satu" },
+              { id: "AUTO_APPROVE", label: "Terima Otomatis" },
+            ] as const
+          ).map((opt) => {
+            const active = registrationMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={updatingMode}
+                onClick={() => handleChangeRegistrationMode(opt.id)}
+                className={`rounded-[6px] px-3 py-1.5 transition disabled:opacity-60 ${
+                  active
+                    ? opt.id === "AUTO_APPROVE"
+                      ? "bg-[#087f80] text-white"
+                      : opt.id === "MANUAL_APPROVAL"
+                      ? "bg-[#10345b] text-white dark:bg-[#1557b0]"
+                      : "bg-slate-700 text-white"
+                    : "text-slate-600 hover:text-[#142b45] dark:text-slate-400 dark:hover:text-white"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {modeNotice && (
+        <div className="flex items-center justify-between gap-2 rounded-[8px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[12.5px] font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <span>{modeNotice}</span>
+          <button
+            type="button"
+            onClick={() => setModeNotice(null)}
+            className="rounded p-0.5 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Ringkasan Angka Ringkas */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Akun Aktif
+          </p>
+          <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
+            {approvedUsers.length}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("pending")}
+          className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 text-left transition hover:border-amber-300 dark:border-slate-800 dark:bg-slate-900"
+        >
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Menunggu Konfirmasi
+          </p>
+          <p
+            className={`mt-1 text-[22px] font-semibold ${
+              pendingUsers.length > 0
+                ? "text-amber-600 dark:text-amber-400"
+                : "text-[#142b45] dark:text-white"
+            }`}
+          >
+            {pendingUsers.length}
+          </p>
+        </button>
 
         <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
           <p className="text-[12px] text-slate-500 dark:text-slate-400">
             Pembina BPS
           </p>
           <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
-            {users.filter((u) => u.role === "PEMBINA_SEKTORAL").length}
+            {approvedUsers.filter((u) => u.role === "PEMBINA_SEKTORAL").length}
           </p>
         </div>
 
@@ -534,7 +781,8 @@ export function UsersClient({
               OPD Terdaftar
             </span>
             <span className="text-slate-400">
-              {users.filter((u) => u.role === "OPERATOR_OPD").length} operator
+              {approvedUsers.filter((u) => u.role === "OPERATOR_OPD").length}{" "}
+              operator
             </span>
           </div>
           <p className="mt-1 text-[22px] font-semibold text-[#142b45] dark:text-white">
@@ -543,7 +791,110 @@ export function UsersClient({
         </div>
       </div>
 
-      {activeTab === "opds" ? (
+      {activeTab === "pending" ? (
+        /* Tab Antrean Konfirmasi Pendaftar Baru */
+        <div className="overflow-hidden rounded-[12px] border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          {pendingUsers.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+              <Clock className="h-9 w-9 text-slate-300 dark:text-slate-700" />
+              <p className="mt-2.5 text-[14px] font-medium text-slate-600 dark:text-slate-300">
+                Tidak ada pendaftaran menunggu konfirmasi
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50/70 text-[11.5px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                    <th className="px-5 py-3">Pendaftar</th>
+                    <th className="px-4 py-3">OPD yang Ditulis</th>
+                    <th className="px-4 py-3">Tautkan OPD</th>
+                    <th className="px-4 py-3">Tanggal</th>
+                    <th className="px-5 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {pendingUsers.map((u) => {
+                    const selectedVal =
+                      pendingOpdMap[u.id] ?? u.opdId ?? "AUTO_CREATE";
+                    const isBusy = processingPendingId === u.id || approvingAll;
+                    return (
+                      <tr
+                        key={u.id}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                      >
+                        <td className="px-5 py-3.5">
+                          <p className="font-medium text-[#142b45] dark:text-white">
+                            {u.name}
+                          </p>
+                          <p className="text-[12px] text-slate-500">{u.email}</p>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <p className="font-medium text-[#142b45] dark:text-slate-200">
+                            {u.requestedOpdName || u.opdName || "-"}
+                          </p>
+                          {u.opdShortName && (
+                            <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                              Cocok dengan {u.opdShortName}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <select
+                            aria-label={`Tautkan OPD untuk ${u.name}`}
+                            value={selectedVal}
+                            onChange={(e) =>
+                              setPendingOpdMap((prev) => ({
+                                ...prev,
+                                [u.id]: e.target.value,
+                              }))
+                            }
+                            className="h-[34px] max-w-[230px] rounded-[7px] border border-slate-200 bg-white px-2.5 text-[12px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          >
+                            <option value="AUTO_CREATE">
+                              + Buat OPD baru otomatis
+                            </option>
+                            {opds.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.shortName} — {o.name}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-[12px] text-slate-500">
+                          {formatDateId(u.createdAt)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleApproveOne(u)}
+                              className="inline-flex h-[32px] items-center gap-1 rounded-[7px] bg-[#087f80] px-3 text-[12px] font-semibold text-white hover:bg-[#066667] disabled:opacity-50"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              <span>Terima</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRejectOne(u)}
+                              className="inline-flex h-[32px] items-center gap-1 rounded-[7px] border border-rose-200 bg-rose-50/70 px-2.5 text-[12px] font-medium text-rose-600 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                              <span>Tolak</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : activeTab === "opds" ? (
         /* Tab Daftar & Pengaturan Nama OPD */
         <div className="overflow-hidden rounded-[12px] border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/90 p-3.5 dark:border-slate-800">

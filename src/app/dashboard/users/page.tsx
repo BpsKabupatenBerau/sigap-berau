@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import { getActiveSession, UserRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getRegistrationMode } from "@/lib/registration-settings";
 import { UsersClient } from "@/components/users-client";
 
 export default async function UsersManagementPage() {
@@ -38,10 +39,10 @@ export default async function UsersManagementPage() {
     );
   }
 
-  const [users, opds] = await Promise.all([
+  const [users, opds, registrationMode] = await Promise.all([
     prisma.user.findMany({
       include: { opd: true },
-      orderBy: [{ role: "asc" }, { name: "asc" }],
+      orderBy: [{ createdAt: "desc" }, { name: "asc" }],
     }),
     prisma.opd.findMany({
       orderBy: { code: "asc" },
@@ -65,26 +66,37 @@ export default async function UsersManagementPage() {
         },
       },
     }),
+    getRegistrationMode(),
   ]);
 
-  const serializedUsers = users.map((u) => ({
-    id: u.id,
-    name: u.name,
-    email: u.email,
-    nip: u.nip,
-    role: u.role as UserRole,
-    jabatan: u.jabatan,
-    phone: u.phone,
-    isActive: u.isActive,
-    opdId: u.opdId,
-    opdName: u.opd?.name ?? null,
-    opdShortName: u.opd?.shortName ?? null,
-  }));
+  const serializedUsers = users.map((u) => {
+    const ext = u as typeof u & {
+      approvalStatus?: string;
+      requestedOpdName?: string | null;
+    };
+    return {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      nip: u.nip,
+      role: u.role as UserRole,
+      jabatan: u.jabatan,
+      phone: u.phone,
+      isActive: u.isActive,
+      approvalStatus: ext.approvalStatus || "APPROVED",
+      requestedOpdName: ext.requestedOpdName ?? null,
+      createdAt: u.createdAt.toISOString(),
+      opdId: u.opdId,
+      opdName: u.opd?.name ?? null,
+      opdShortName: u.opd?.shortName ?? null,
+    };
+  });
 
   return (
     <UsersClient
       users={serializedUsers}
       opds={opds}
+      initialRegistrationMode={registrationMode}
       realUserId={session.realUser.id}
       activeEffectiveUserId={session.effectiveUser.id}
       isImpersonating={session.isImpersonating}

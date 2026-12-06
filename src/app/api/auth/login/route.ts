@@ -19,11 +19,31 @@ export async function POST(request: Request) {
       include: { opd: true },
     });
 
-    if (!user || !user.isActive) {
+    if (!user) {
       return NextResponse.json(
         {
           error:
-            "Akun tidak ditemukan atau sedang dinonaktifkan. Hubungi Administrator BPS Kabupaten Berau.",
+            "Akun tidak ditemukan. Periksa alamat email Anda atau daftar akun baru.",
+        },
+        { status: 401 }
+      );
+    }
+
+    if (user.approvalStatus === "PENDING") {
+      return NextResponse.json(
+        {
+          error:
+            "Akun Anda sedang menunggu konfirmasi Administrator BPS Kabupaten Berau.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!user.isActive) {
+      return NextResponse.json(
+        {
+          error:
+            "Akun sedang dinonaktifkan. Hubungi Administrator BPS Kabupaten Berau.",
         },
         { status: 401 }
       );
