@@ -114,11 +114,20 @@ export function UsersClient({
     text: string;
   } | null>(null);
 
-  // Excel import modal state
+  // Excel import modal state (Pengguna)
   const [showExcelModal, setShowExcelModal] = React.useState(false);
   const [excelFile, setExcelFile] = React.useState<File | null>(null);
   const [importingExcel, setImportingExcel] = React.useState(false);
   const [excelFeedback, setExcelFeedback] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  // Excel import modal state (OPD)
+  const [showOpdExcelModal, setShowOpdExcelModal] = React.useState(false);
+  const [opdExcelFile, setOpdExcelFile] = React.useState<File | null>(null);
+  const [importingOpdExcel, setImportingOpdExcel] = React.useState(false);
+  const [opdExcelFeedback, setOpdExcelFeedback] = React.useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
@@ -411,6 +420,47 @@ export function UsersClient({
     }
   }
 
+  async function handleImportOpdExcelSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!opdExcelFile) {
+      setOpdExcelFeedback({
+        type: "error",
+        text: "Pilih berkas Excel (.xlsx / .xls / .csv) terlebih dahulu.",
+      });
+      return;
+    }
+
+    setImportingOpdExcel(true);
+    setOpdExcelFeedback(null);
+    try {
+      const formData = new FormData();
+      formData.append("file", opdExcelFile);
+
+      const res = await fetch("/api/opd", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        setOpdExcelFeedback({
+          type: "error",
+          text: data.error || "Gagal mengimpor daftar OPD dari Excel.",
+        });
+        return;
+      }
+
+      setOpdExcelFeedback({
+        type: "success",
+        text: data.message || "Daftar OPD dari berkas Excel berhasil diimpor.",
+      });
+      setOpdExcelFile(null);
+      router.refresh();
+    } finally {
+      setImportingOpdExcel(false);
+    }
+  }
+
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
@@ -664,14 +714,29 @@ export function UsersClient({
               </button>
             )
           ) : (
-            <button
-              type="button"
-              onClick={openCreateOpdModal}
-              className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Tambah OPD</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpdExcelFile(null);
+                  setOpdExcelFeedback(null);
+                  setShowOpdExcelModal(true);
+                }}
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Impor Excel</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={openCreateOpdModal}
+                className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Tambah OPD</span>
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -1437,6 +1502,100 @@ export function UsersClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Impor Massal OPD via Template Excel */}
+      {showOpdExcelModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+          onClick={() => setShowOpdExcelModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-[12px] border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h3 className="text-[16px] font-semibold text-[#142b45] dark:text-white">
+                Impor OPD (Excel)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowOpdExcelModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {opdExcelFeedback && (
+              <div
+                className={`mt-4 rounded-lg border px-3.5 py-2.5 text-[12px] font-medium ${
+                  opdExcelFeedback.type === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+                }`}
+              >
+                {opdExcelFeedback.text}
+              </div>
+            )}
+
+            <div className="mt-4 space-y-4 text-[13px]">
+              <div className="flex items-center justify-between gap-3 rounded-[8px] border border-slate-200 bg-slate-50/70 px-3.5 py-3 dark:border-slate-800 dark:bg-slate-800/50">
+                <span className="text-[12.5px] font-medium text-[#142b45] dark:text-slate-200">
+                  Template kolom daftar OPD
+                </span>
+                <a
+                  href="/api/opd?template=1"
+                  download="Template_Daftar_OPD_SIGAP_Berau.xlsx"
+                  className="inline-flex h-[32px] shrink-0 items-center gap-1.5 rounded-[7px] border border-slate-200 bg-white px-3 text-[12px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <Download className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Unduh Template</span>
+                </a>
+              </div>
+
+              <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
+                Kolom wajib: <span className="font-medium text-slate-700 dark:text-slate-200">Nama Lengkap OPD</span>. Kode OPD otomatis dibuat bila kosong, dan OPD yang sudah terdaftar akan diperbarui tanpa duplikasi.
+              </p>
+
+              <form onSubmit={handleImportOpdExcelSubmit} className="space-y-4">
+                <div>
+                  <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                    Berkas Excel (.xlsx, .xls, .csv)
+                  </label>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                    onChange={(e) =>
+                      setOpdExcelFile(e.target.files?.[0] || null)
+                    }
+                    className="mt-1.5 block w-full rounded-[8px] border border-dashed border-slate-300 bg-slate-50/70 p-2 text-[12px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setShowOpdExcelModal(false)}
+                    className="h-[36px] rounded-lg px-4 text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={importingOpdExcel || !opdExcelFile}
+                    className="inline-flex h-[36px] items-center gap-1.5 rounded-lg bg-[#10345b] px-4 text-[12.5px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>
+                      {importingOpdExcel ? "Mengimpor..." : "Impor"}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
