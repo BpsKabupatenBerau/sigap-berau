@@ -11,6 +11,7 @@ import {
   Lock,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import type { RegistrationMode } from "@/lib/registration-settings";
 
 export function RegisterClient({
@@ -33,10 +34,25 @@ export function RegisterClient({
     message: string;
   } | null>(null);
 
+  const opdOptions = React.useMemo(
+    () =>
+      existingOpds.map((o) => ({
+        value: o.name,
+        label: o.name,
+        description: o.shortName,
+        keywords: [o.shortName],
+      })),
+    [existingOpds]
+  );
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
+    if (!opdName.trim()) {
+      setError("Silakan pilih atau tuliskan nama OPD Anda.");
+      return;
+    }
     if (password.length < 6) {
       setError("Kata sandi minimal 6 karakter.");
       return;
@@ -232,21 +248,18 @@ export function RegisterClient({
                   >
                     Nama OPD / Perangkat Daerah
                   </label>
-                  <input
+                  <SearchableSelect
                     id="reg-opd"
-                    type="text"
-                    required
-                    list="opd-suggestions"
                     value={opdName}
-                    onChange={(e) => setOpdName(e.target.value)}
-                    placeholder="Tuliskan nama OPD Anda"
-                    className="mt-1 h-[42px] w-full rounded-[8px] border border-slate-200 bg-white px-3.5 text-[13.5px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    onChange={setOpdName}
+                    options={opdOptions}
+                    placeholder="Pilih atau cari nama OPD..."
+                    searchPlaceholder="Cari nama atau singkatan OPD..."
+                    emptyText="OPD tidak ditemukan. Ketik minimal 2 huruf untuk menambahkan."
+                    allowCustom
+                    customLabelPrefix="Gunakan"
+                    className="mt-1"
                   />
-                  <datalist id="opd-suggestions">
-                    {existingOpds.map((o) => (
-                      <option key={o.id} value={o.name} />
-                    ))}
-                  </datalist>
                 </div>
 
                 <div>
