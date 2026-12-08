@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Check, ChevronDown, ChevronUp, Info } from "lucide-react";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   getChoiceLabelFromAnswer,
   getChoicesForQuestion,
@@ -229,18 +230,20 @@ export function AssessmentKuesionerForm({
                 </td>
                 <td className="px-3.5 py-2">
                   {mode === "fill" && canSelectOpd && opds.length > 0 ? (
-                    <select
-                      required
+                    <SearchableSelect
+                      ariaLabel="Pilih Nama OPD"
                       value={selectedOpdId}
-                      onChange={(e) => onSelectOpd?.(e.target.value)}
-                      className="h-[34px] w-full rounded-[6px] border border-[#cbd8ea] bg-white px-2.5 text-[12.5px] font-semibold text-[#142b45] focus:border-[#087f80] focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-                    >
-                      {opds.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.shortName} — {o.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => onSelectOpd?.(val)}
+                      placeholder="Pilih atau cari Nama OPD..."
+                      searchPlaceholder="Cari nama atau singkatan OPD..."
+                      triggerClassName="h-[36px] border-[#cbd8ea] px-3 text-[12.5px] font-semibold dark:border-slate-600 dark:bg-slate-800"
+                      options={opds.map((o) => ({
+                        value: o.id,
+                        label: o.name,
+                        description: o.shortName,
+                        keywords: [o.shortName, o.code],
+                      }))}
+                    />
                   ) : (
                     <span className="font-semibold text-[#142b45] dark:text-white">
                       {resolvedOpdName}

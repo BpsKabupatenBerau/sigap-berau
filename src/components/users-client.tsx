@@ -24,6 +24,7 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { UserRole, getRoleLabel } from "@/lib/roles";
 import { formatDateId } from "@/lib/utils";
 import type { RegistrationMode } from "@/lib/registration-settings";
@@ -975,26 +976,33 @@ export function UsersClient({
                           )}
                         </td>
                         <td className="px-4 py-3.5">
-                          <select
-                            aria-label={`Tautkan OPD untuk ${u.name}`}
+                          <SearchableSelect
+                            ariaLabel={`Tautkan OPD untuk ${u.name}`}
                             value={selectedVal}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               setPendingOpdMap((prev) => ({
                                 ...prev,
-                                [u.id]: e.target.value,
+                                [u.id]: val,
                               }))
                             }
-                            className="h-[34px] max-w-[230px] rounded-[7px] border border-slate-200 bg-white px-2.5 text-[12px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                          >
-                            <option value="AUTO_CREATE">
-                              + Buat OPD baru otomatis
-                            </option>
-                            {opds.map((o) => (
-                              <option key={o.id} value={o.id}>
-                                {o.shortName} — {o.name}
-                              </option>
-                            ))}
-                          </select>
+                            searchPlaceholder="Cari OPD untuk ditautkan..."
+                            className="w-[230px]"
+                            triggerClassName="h-[34px] px-2.5 text-[12px] dark:bg-slate-800"
+                            popoverMinWidth={290}
+                            options={[
+                              {
+                                value: "AUTO_CREATE",
+                                label: "+ Buat OPD baru otomatis",
+                                description: "Gunakan nama OPD yang ditulis pendaftar",
+                              },
+                              ...opds.map((o) => ({
+                                value: o.id,
+                                label: o.shortName,
+                                description: o.name,
+                                keywords: [o.name, o.shortName, o.code],
+                              })),
+                            ]}
+                          />
                         </td>
                         <td className="whitespace-nowrap px-4 py-3.5 text-[12px] text-slate-500">
                           {formatDateId(u.createdAt)}
@@ -1883,21 +1891,31 @@ export function UsersClient({
                 <label className="block font-semibold text-[#142b45] dark:text-slate-200">
                   Peran Hak Akses (RBAC)
                 </label>
-                <select
+                <SearchableSelect
+                  ariaLabel="Peran Hak Akses (RBAC)"
                   value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 font-semibold text-[#10345b] dark:border-slate-700 dark:bg-slate-800 dark:text-blue-300"
-                >
-                  <option value="OPERATOR_OPD">
-                    Operator OPD (Unggah & Kelola Bukti Dukung OPD)
-                  </option>
-                  <option value="PEMBINA_SEKTORAL">
-                    Pembina Sektoral BPS (Penilaian Skor 1–5 & Reviu)
-                  </option>
-                  <option value="SUPERADMIN">
-                    Superadmin BPS (Manajemen Penuh & Impersonasi)
-                  </option>
-                </select>
+                  onChange={(val) => setRole(val as UserRole)}
+                  searchPlaceholder="Cari peran..."
+                  className="mt-1"
+                  triggerClassName="h-[40px] px-3 text-[13px] font-semibold dark:bg-slate-800"
+                  options={[
+                    {
+                      value: "OPERATOR_OPD",
+                      label: "Operator OPD",
+                      description: "Unggah & Kelola Bukti Dukung OPD",
+                    },
+                    {
+                      value: "PEMBINA_SEKTORAL",
+                      label: "Pembina Sektoral BPS",
+                      description: "Penilaian Skor 1–5 & Reviu",
+                    },
+                    {
+                      value: "SUPERADMIN",
+                      label: "Superadmin BPS",
+                      description: "Manajemen Penuh & Impersonasi",
+                    },
+                  ]}
+                />
               </div>
 
               {role === "OPERATOR_OPD" && (
@@ -1918,17 +1936,21 @@ export function UsersClient({
                   </div>
 
                   {!createNewOpd ? (
-                    <select
+                    <SearchableSelect
+                      ariaLabel="Organisasi Perangkat Daerah (OPD)"
                       value={opdId}
-                      onChange={(e) => setOpdId(e.target.value)}
-                      className="mt-2 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
-                    >
-                      {opds.map((o) => (
-                        <option key={o.id} value={o.id}>
-                          {o.shortName} — {o.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={setOpdId}
+                      placeholder="Pilih atau cari OPD..."
+                      searchPlaceholder="Cari nama atau singkatan OPD..."
+                      className="mt-2"
+                      triggerClassName="h-[40px] px-3 text-[13px] dark:bg-slate-900"
+                      options={opds.map((o) => ({
+                        value: o.id,
+                        label: o.name,
+                        description: o.shortName,
+                        keywords: [o.shortName, o.code],
+                      }))}
+                    />
                   ) : (
                     <div className="mt-2 space-y-2">
                       <input

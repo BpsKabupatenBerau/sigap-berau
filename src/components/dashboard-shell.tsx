@@ -27,6 +27,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { OnboardingTour } from "@/components/onboarding-tour";
 import { ActiveSession, getRoleLabel } from "@/lib/roles";
 import { cn, formatDateId } from "@/lib/utils";
@@ -411,30 +412,35 @@ export function DashboardShell({
           <div className="flex shrink-0 items-center gap-2">
             {/* Switcher Peran Khusus Superadmin */}
             {realUser.role === "SUPERADMIN" && (
-              <div className="hidden items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 md:flex dark:border-slate-700 dark:bg-slate-800">
-                <UserCheck className="h-3.5 w-3.5 text-[#087f80]" />
-                <select
-                  aria-label="Pilih peran aktif"
+              <div className="hidden w-[225px] md:block">
+                <SearchableSelect
+                  ariaLabel="Pilih peran aktif"
                   disabled={switchingRole}
                   value={isImpersonating ? effectiveUser.id : "STOP"}
-                  onChange={(e) => handleImpersonateChange(e.target.value)}
-                  className="max-w-[190px] truncate bg-transparent text-[12px] font-medium text-[#142b45] focus:outline-none dark:text-slate-200"
-                >
-                  <option value="STOP" className="dark:bg-slate-900">
-                    Superadmin (BPS)
-                  </option>
-                  {impersonationCandidates.map((cand) => (
-                    <option
-                      key={cand.id}
-                      value={cand.id}
-                      className="dark:bg-slate-900"
-                    >
-                      {cand.role === "PEMBINA_SEKTORAL"
-                        ? `Pembina · ${cand.name}`
-                        : `${cand.opdShortName || "OPD"} · ${cand.name}`}
-                    </option>
-                  ))}
-                </select>
+                  onChange={handleImpersonateChange}
+                  leadingIcon={
+                    <UserCheck className="h-3.5 w-3.5 text-[#087f80]" />
+                  }
+                  searchPlaceholder="Cari pengguna / OPD..."
+                  popoverMinWidth={270}
+                  triggerClassName="h-[34px] bg-slate-50/80 px-2.5 text-[12px] font-medium dark:bg-slate-800"
+                  options={[
+                    {
+                      value: "STOP",
+                      label: "Superadmin (BPS)",
+                      description: "Akun utama Superadmin",
+                    },
+                    ...impersonationCandidates.map((cand) => ({
+                      value: cand.id,
+                      label:
+                        cand.role === "PEMBINA_SEKTORAL"
+                          ? `Pembina · ${cand.name}`
+                          : `${cand.opdShortName || "OPD"} · ${cand.name}`,
+                      description: cand.email,
+                      keywords: [cand.name, cand.email, cand.opdShortName || ""],
+                    })),
+                  ]}
+                />
               </div>
             )}
 

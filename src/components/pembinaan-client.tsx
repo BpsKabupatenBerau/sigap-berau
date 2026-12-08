@@ -19,6 +19,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { formatDateId } from "@/lib/utils";
 
 const MONTH_NAMES_ID = [
@@ -544,42 +545,58 @@ export function PembinaanClient({
               />
             </div>
 
-            <select
+            <SearchableSelect
+              ariaLabel="Filter OPD"
               value={selectedOpd}
-              onChange={(e) => setSelectedOpd(e.target.value)}
-              className="h-[36px] max-w-[190px] rounded-[8px] border border-slate-200 bg-slate-50/70 px-2.5 text-[12.5px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            >
-              <option value="ALL">Semua OPD</option>
-              <option value="UMUM">Gabungan OPD</option>
-              {opds.map((opd) => (
-                <option key={opd.id} value={opd.id}>
-                  {opd.shortName}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedOpd}
+              searchPlaceholder="Cari OPD..."
+              className="w-[185px]"
+              triggerClassName="h-[36px] bg-slate-50/70 px-2.5 text-[12.5px] dark:bg-slate-800"
+              popoverMinWidth={240}
+              options={[
+                { value: "ALL", label: "Semua OPD" },
+                { value: "UMUM", label: "Gabungan OPD" },
+                ...opds.map((opd) => ({
+                  value: opd.id,
+                  label: opd.shortName,
+                  description: opd.name,
+                  keywords: [opd.name, opd.shortName],
+                })),
+              ]}
+            />
 
-            <select
+            <SearchableSelect
+              ariaLabel="Filter domain"
               value={selectedTopic}
-              onChange={(e) => setSelectedTopic(e.target.value)}
-              className="h-[36px] max-w-[175px] rounded-[8px] border border-slate-200 bg-slate-50/70 px-2.5 text-[12.5px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            >
-              <option value="ALL">Semua Domain</option>
-              <option value="Domain 1">Domain 1</option>
-              <option value="Domain 2">Domain 2</option>
-              <option value="Domain 3">Domain 3</option>
-              <option value="Domain 4">Domain 4</option>
-              <option value="Domain 5">Domain 5</option>
-            </select>
+              onChange={setSelectedTopic}
+              searchPlaceholder="Cari domain..."
+              className="w-[155px]"
+              triggerClassName="h-[36px] bg-slate-50/70 px-2.5 text-[12.5px] dark:bg-slate-800"
+              popoverMinWidth={180}
+              options={[
+                { value: "ALL", label: "Semua Domain" },
+                { value: "Domain 1", label: "Domain 1" },
+                { value: "Domain 2", label: "Domain 2" },
+                { value: "Domain 3", label: "Domain 3" },
+                { value: "Domain 4", label: "Domain 4" },
+                { value: "Domain 5", label: "Domain 5" },
+              ]}
+            />
 
-            <select
+            <SearchableSelect
+              ariaLabel="Filter status agenda"
               value={selectedStatus}
-              onChange={(e) => setSelectedStatus(e.target.value)}
-              className="h-[36px] rounded-[8px] border border-slate-200 bg-slate-50/70 px-2.5 text-[12.5px] text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            >
-              <option value="ALL">Semua Status</option>
-              <option value="TERJADWAL">Terjadwal</option>
-              <option value="SELESAI">Selesai</option>
-            </select>
+              onChange={setSelectedStatus}
+              searchPlaceholder="Cari status..."
+              className="w-[145px]"
+              triggerClassName="h-[36px] bg-slate-50/70 px-2.5 text-[12.5px] dark:bg-slate-800"
+              popoverMinWidth={165}
+              options={[
+                { value: "ALL", label: "Semua Status" },
+                { value: "TERJADWAL", label: "Terjadwal" },
+                { value: "SELESAI", label: "Selesai" },
+              ]}
+            />
           </div>
 
           <div className="inline-flex rounded-[8px] border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
@@ -1014,45 +1031,60 @@ export function PembinaanClient({
                   <label className="block font-medium text-[#142b45] dark:text-slate-200">
                     Topik Domain EPSS
                   </label>
-                  <select
+                  <SearchableSelect
+                    ariaLabel="Topik Domain EPSS"
                     value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    <option value="Domain 1 — Prinsip Satu Data Indonesia">
-                      Domain 1 — Prinsip SDI
-                    </option>
-                    <option value="Domain 2 — Kualitas Data">
-                      Domain 2 — Kualitas Data
-                    </option>
-                    <option value="Domain 3 — Proses Bisnis Statistik">
-                      Domain 3 — Proses Bisnis Statistik
-                    </option>
-                    <option value="Domain 4 — Kelembagaan">
-                      Domain 4 — Kelembagaan
-                    </option>
-                    <option value="Domain 5 — Sistem Statistik Nasional">
-                      Domain 5 — Sistem Statistik Nasional
-                    </option>
-                  </select>
+                    onChange={setTopic}
+                    searchPlaceholder="Cari domain..."
+                    className="mt-1"
+                    triggerClassName="h-[40px] px-3 text-[13px] dark:bg-slate-800"
+                    options={[
+                      {
+                        value: "Domain 1 — Prinsip Satu Data Indonesia",
+                        label: "Domain 1 — Prinsip SDI",
+                      },
+                      {
+                        value: "Domain 2 — Kualitas Data",
+                        label: "Domain 2 — Kualitas Data",
+                      },
+                      {
+                        value: "Domain 3 — Proses Bisnis Statistik",
+                        label: "Domain 3 — Proses Bisnis Statistik",
+                      },
+                      {
+                        value: "Domain 4 — Kelembagaan",
+                        label: "Domain 4 — Kelembagaan",
+                      },
+                      {
+                        value: "Domain 5 — Sistem Statistik Nasional",
+                        label: "Domain 5 — Sistem Statistik Nasional",
+                      },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block font-medium text-[#142b45] dark:text-slate-200">
                     Instansi OPD Sasaran
                   </label>
-                  <select
+                  <SearchableSelect
+                    ariaLabel="Instansi OPD Sasaran"
                     value={opdId}
-                    onChange={(e) => setOpdId(e.target.value)}
-                    className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    <option value="ALL">Seluruh OPD Kabupaten Berau</option>
-                    {opds.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.shortName}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setOpdId}
+                    searchPlaceholder="Cari nama atau singkatan OPD..."
+                    className="mt-1"
+                    triggerClassName="h-[40px] px-3 text-[13px] dark:bg-slate-800"
+                    popoverMinWidth={260}
+                    options={[
+                      { value: "ALL", label: "Seluruh OPD Kabupaten Berau" },
+                      ...opds.map((o) => ({
+                        value: o.id,
+                        label: o.shortName,
+                        description: o.name,
+                        keywords: [o.name, o.shortName],
+                      })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -1110,15 +1142,19 @@ export function PembinaanClient({
                   <label className="block font-medium text-[#142b45] dark:text-slate-200">
                     Metode
                   </label>
-                  <select
+                  <SearchableSelect
+                    ariaLabel="Metode pelaksanaan"
                     value={mode}
-                    onChange={(e) => setMode(e.target.value)}
-                    className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    <option value="TATAP_MUKA">Tatap Muka</option>
-                    <option value="DARING">Daring (Zoom)</option>
-                    <option value="HIBRIDA">Hibrida</option>
-                  </select>
+                    onChange={setMode}
+                    searchPlaceholder="Cari metode..."
+                    className="mt-1"
+                    triggerClassName="h-[40px] px-3 text-[13px] dark:bg-slate-800"
+                    options={[
+                      { value: "TATAP_MUKA", label: "Tatap Muka" },
+                      { value: "DARING", label: "Daring (Zoom)" },
+                      { value: "HIBRIDA", label: "Hibrida" },
+                    ]}
+                  />
                 </div>
               </div>
 

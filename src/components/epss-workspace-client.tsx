@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { EpssUploadTour } from "@/components/epss-upload-tour";
 import {
   PdfViewerModal,
@@ -576,18 +577,19 @@ export function EpssWorkspaceClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Pilih periode EPSS"
-            value={selectedYear}
-            onChange={(e) => handleYearChange(Number(e.target.value))}
-            className="h-[36px] rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-          >
-            {periods.map((p) => (
-              <option key={p.year} value={p.year}>
-                Periode {p.year}
-              </option>
-            ))}
-          </select>
+          <SearchableSelect
+            ariaLabel="Pilih periode EPSS"
+            value={String(selectedYear)}
+            onChange={(val) => handleYearChange(Number(val))}
+            searchPlaceholder="Cari periode..."
+            className="w-[140px]"
+            triggerClassName="h-[36px] px-3 text-[12.5px] font-medium"
+            popoverMinWidth={165}
+            options={periods.map((p) => ({
+              value: String(p.year),
+              label: `Periode ${p.year}`,
+            }))}
+          />
 
           {canUpload && firstIndicator && (
             <button
@@ -720,17 +722,22 @@ export function EpssWorkspaceClient({
                 />
               </div>
 
-              <select
+              <SearchableSelect
+                ariaLabel="Filter status indikator"
                 value={selectedStatusFilter}
-                onChange={(e) => setSelectedStatusFilter(e.target.value)}
-                className="h-[34px] rounded-[8px] border border-slate-200 bg-slate-50/70 px-2.5 text-[12.5px] font-medium focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800"
-              >
-                <option value="ALL">Semua Status</option>
-                <option value="TERVERIFIKASI">Terverifikasi</option>
-                <option value="MENUNGGU_PERIKSA">Menunggu Periksa</option>
-                <option value="REVISI">Perlu Revisi</option>
-                <option value="BELUM_DIISI">Belum Diisi</option>
-              </select>
+                onChange={setSelectedStatusFilter}
+                searchPlaceholder="Cari status..."
+                className="w-[175px]"
+                triggerClassName="h-[34px] bg-slate-50/70 px-2.5 text-[12.5px] font-medium dark:bg-slate-800"
+                popoverMinWidth={190}
+                options={[
+                  { value: "ALL", label: "Semua Status" },
+                  { value: "TERVERIFIKASI", label: "Terverifikasi" },
+                  { value: "MENUNGGU_PERIKSA", label: "Menunggu Periksa" },
+                  { value: "REVISI", label: "Perlu Revisi" },
+                  { value: "BELUM_DIISI", label: "Belum Diisi" },
+                ]}
+              />
             </div>
 
             {/* Kontrol Buka/Tutup Tingkatan Hierarki */}

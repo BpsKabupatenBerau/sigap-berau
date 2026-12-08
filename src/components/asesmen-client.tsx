@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { UserRole } from "@/lib/roles";
 import { formatDateId } from "@/lib/utils";
 import {
@@ -454,34 +455,40 @@ export function AsesmenClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <SearchableSelect
+            ariaLabel="Filter kategori asesmen"
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-[36px] rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <option value="ALL">Semua Kategori</option>
-            {categories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
+            onChange={setCategoryFilter}
+            searchPlaceholder="Cari kategori..."
+            className="w-[190px]"
+            triggerClassName="h-[36px] px-3 text-[12.5px] font-medium"
+            popoverMinWidth={240}
+            options={[
+              { value: "ALL", label: "Semua Kategori" },
+              ...categories.map((cat) => ({ value: cat, label: cat })),
+            ]}
+          />
 
-          <select
+          <SearchableSelect
+            ariaLabel="Filter status asesmen"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-[36px] rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="AKTIF">Aktif</option>
-            <option value="DITUTUP">Ditutup</option>
-            {effectiveRole === "OPERATOR_OPD" && (
-              <>
-                <option value="BELUM_DIISI">Belum Dikirim</option>
-                <option value="SUDAH_DIISI">Sudah Dikirim</option>
-              </>
-            )}
-          </select>
+            onChange={setStatusFilter}
+            searchPlaceholder="Cari status..."
+            className="w-[155px]"
+            triggerClassName="h-[36px] px-3 text-[12.5px] font-medium"
+            popoverMinWidth={175}
+            options={[
+              { value: "ALL", label: "Semua Status" },
+              { value: "AKTIF", label: "Aktif" },
+              { value: "DITUTUP", label: "Ditutup" },
+              ...(effectiveRole === "OPERATOR_OPD"
+                ? [
+                    { value: "BELUM_DIISI", label: "Belum Dikirim" },
+                    { value: "SUDAH_DIISI", label: "Sudah Dikirim" },
+                  ]
+                : []),
+            ]}
+          />
         </div>
       </div>
 
@@ -996,42 +1003,56 @@ export function AsesmenClient({
                   <label className="block font-bold text-[#142b45] dark:text-white">
                     Kategori Instrumen
                   </label>
-                  <select
+                  <SearchableSelect
+                    ariaLabel="Kategori Instrumen"
                     value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                    className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    <option value="Kuesioner Kesiapan OPD (7 Aspek)">
-                      Kuesioner Kesiapan OPD Lengkap (7 Aspek · 30 Pertanyaan)
-                    </option>
-                    <option value="Kelembagaan, SDM & Perencanaan">
-                      Aspek I–III (Kelembagaan, SDM & Perencanaan)
-                    </option>
-                    <option value="Metadata, Kualitas & Diseminasi">
-                      Aspek IV–VII (Standar Data, Metadata, Kualitas &
-                      Diseminasi)
-                    </option>
-                  </select>
+                    onChange={setNewCategory}
+                    searchPlaceholder="Cari kategori..."
+                    className="mt-1"
+                    triggerClassName="h-[40px] px-3 text-[13px] dark:bg-slate-800"
+                    options={[
+                      {
+                        value: "Kuesioner Kesiapan OPD (7 Aspek)",
+                        label: "Kuesioner Kesiapan OPD Lengkap (7 Aspek · 30 Pertanyaan)",
+                      },
+                      {
+                        value: "Kelembagaan, SDM & Perencanaan",
+                        label: "Aspek I–III (Kelembagaan, SDM & Perencanaan)",
+                      },
+                      {
+                        value: "Metadata, Kualitas & Diseminasi",
+                        label:
+                          "Aspek IV–VII (Standar Data, Metadata, Kualitas & Diseminasi)",
+                      },
+                    ]}
+                  />
                 </div>
 
                 <div>
                   <label className="block font-bold text-[#142b45] dark:text-white">
                     Target Sasaran OPD
                   </label>
-                  <select
+                  <SearchableSelect
+                    ariaLabel="Target Sasaran OPD"
                     value={newTargetOpdId}
-                    onChange={(e) => setNewTargetOpdId(e.target.value)}
-                    className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 dark:border-slate-700 dark:bg-slate-800"
-                  >
-                    <option value="ALL">
-                      Seluruh OPD Kabupaten Berau ({opds.length} OPD)
-                    </option>
-                    {opds.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        Khusus {o.shortName} — {o.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setNewTargetOpdId}
+                    searchPlaceholder="Cari nama atau singkatan OPD..."
+                    className="mt-1"
+                    triggerClassName="h-[40px] px-3 text-[13px] dark:bg-slate-800"
+                    popoverMinWidth={290}
+                    options={[
+                      {
+                        value: "ALL",
+                        label: `Seluruh OPD Kabupaten Berau (${opds.length} OPD)`,
+                      },
+                      ...opds.map((o) => ({
+                        value: o.id,
+                        label: `Khusus ${o.shortName}`,
+                        description: o.name,
+                        keywords: [o.name, o.shortName, o.code],
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div>
@@ -1051,20 +1072,24 @@ export function AsesmenClient({
                   <label className="block font-bold text-[#142b45] dark:text-white">
                     Mode Akses Pengisian Kuesioner
                   </label>
-                  <select
+                  <SearchableSelect
+                    ariaLabel="Mode Akses Pengisian Kuesioner"
                     value={newIsPublic ? "PUBLIC" : "PRIVATE"}
-                    onChange={(e) =>
-                      setNewIsPublic(e.target.value === "PUBLIC")
-                    }
-                    className="mt-1 h-[40px] w-full rounded-[8px] border border-[#e1e8f0] bg-white px-3 font-semibold text-[#087f80] dark:border-slate-700 dark:bg-slate-800 dark:text-teal-300"
-                  >
-                    <option value="PUBLIC">
-                      Umum — Dapat Diisi Tanpa Login Aplikasi
-                    </option>
-                    <option value="PRIVATE">
-                      Internal — Wajib Login Akun Operator OPD
-                    </option>
-                  </select>
+                    onChange={(val) => setNewIsPublic(val === "PUBLIC")}
+                    searchPlaceholder="Cari mode akses..."
+                    className="mt-1"
+                    triggerClassName="h-[40px] px-3 text-[13px] font-semibold dark:bg-slate-800"
+                    options={[
+                      {
+                        value: "PUBLIC",
+                        label: "Umum — Dapat Diisi Tanpa Login Aplikasi",
+                      },
+                      {
+                        value: "PRIVATE",
+                        label: "Internal — Wajib Login Akun Operator OPD",
+                      },
+                    ]}
+                  />
                 </div>
 
                 <div className="sm:col-span-2">
@@ -1105,10 +1130,11 @@ export function AsesmenClient({
                         Pertanyaan #{idx + 1}
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
-                        <select
+                        <SearchableSelect
+                          ariaLabel="Pilih dari 30 pertanyaan PDF"
                           value=""
-                          onChange={(e) => {
-                            const orderNum = Number(e.target.value);
+                          onChange={(val) => {
+                            const orderNum = Number(val);
                             const presetQ =
                               OFFICIAL_30_INSTRUMEN_QUESTIONS.find(
                                 (item) => item.order === orderNum
@@ -1126,65 +1152,78 @@ export function AsesmenClient({
                               );
                             }
                           }}
-                          className="h-[32px] max-w-[230px] rounded border border-[#e1e8f0] bg-white px-2 text-[11px] font-semibold text-[#087f80] dark:border-slate-700 dark:bg-slate-900 dark:text-teal-300"
-                        >
-                          <option value="">
-                            Pilih dari 30 Pertanyaan PDF...
-                          </option>
-                          {OFFICIAL_30_INSTRUMEN_QUESTIONS.map((item) => (
-                            <option key={item.order} value={item.order}>
-                              No. {item.order} —{" "}
-                              {item.questionText.slice(0, 55)}...
-                            </option>
-                          ))}
-                        </select>
+                          placeholder="Pilih dari 30 Pertanyaan PDF..."
+                          searchPlaceholder="Cari nomor atau teks pertanyaan..."
+                          className="w-[225px]"
+                          triggerClassName="h-[32px] px-2.5 text-[11.5px] font-medium dark:bg-slate-900"
+                          popoverMinWidth={340}
+                          options={OFFICIAL_30_INSTRUMEN_QUESTIONS.map(
+                            (item) => ({
+                              value: String(item.order),
+                              label: `No. ${item.order} — ${item.questionText.slice(0, 58)}...`,
+                              description: item.domainCode,
+                              keywords: [
+                                String(item.order),
+                                item.questionText,
+                                item.domainCode,
+                              ],
+                            })
+                          )}
+                        />
 
-                        <select
+                        <SearchableSelect
+                          ariaLabel="Pilih aspek atau domain"
                           value={q.domainCode}
-                          onChange={(e) => {
-                            const val = e.target.value;
+                          onChange={(val) => {
                             setBuilderQuestions((prev) =>
                               prev.map((item, i) =>
                                 i === idx ? { ...item, domainCode: val } : item
                               )
                             );
                           }}
-                          className="h-[32px] max-w-[210px] rounded border border-[#e1e8f0] bg-white px-2 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-900"
-                        >
-                          {SEVEN_ASPECT_SECTIONS.map((asp) => (
-                            <option key={asp} value={asp}>
-                              {asp}
-                            </option>
-                          ))}
-                        </select>
+                          searchPlaceholder="Cari aspek..."
+                          className="w-[210px]"
+                          triggerClassName="h-[32px] px-2.5 text-[11.5px] font-medium dark:bg-slate-900"
+                          popoverMinWidth={300}
+                          options={SEVEN_ASPECT_SECTIONS.map((asp) => ({
+                            value: asp,
+                            label: asp,
+                          }))}
+                        />
 
-                        <select
+                        <SearchableSelect
+                          ariaLabel="Pilih tipe pertanyaan"
                           value={q.questionType}
-                          onChange={(e) => {
-                            const val =
-                              e.target.value as AssessmentQuestionType;
+                          onChange={(val) => {
+                            const nextType = val as AssessmentQuestionType;
                             setBuilderQuestions((prev) =>
                               prev.map((item, i) =>
                                 i === idx
                                   ? {
                                       ...item,
-                                      questionType: val,
-                                      weight: val === "NUMBER" ? 0 : 1,
+                                      questionType: nextType,
+                                      weight: nextType === "NUMBER" ? 0 : 1,
                                     }
                                   : item
                               )
                             );
                           }}
-                          className="h-[32px] rounded border border-[#e1e8f0] bg-white px-2 text-[11px] font-semibold dark:border-slate-700 dark:bg-slate-900"
-                        >
-                          <option value="SCALE_0_3">
-                            Pilihan Jawaban + Skor Penilai (0–3)
-                          </option>
-                          <option value="NUMBER">
-                            Jumlah Aktual (Tidak Diberi Skor)
-                          </option>
-                          <option value="TEXT">Isian Uraian</option>
-                        </select>
+                          searchPlaceholder="Cari tipe..."
+                          className="w-[225px]"
+                          triggerClassName="h-[32px] px-2.5 text-[11.5px] font-medium dark:bg-slate-900"
+                          popoverMinWidth={260}
+                          options={[
+                            {
+                              value: "SCALE_0_3",
+                              label: "Pilihan Jawaban + Skor Penilai (0–3)",
+                            },
+                            {
+                              value: "NUMBER",
+                              label: "Jumlah Aktual (Tidak Diberi Skor)",
+                            },
+                            { value: "TEXT", label: "Isian Uraian" },
+                          ]}
+                        />
 
                         {builderQuestions.length > 1 && (
                           <button
