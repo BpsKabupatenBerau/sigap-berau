@@ -176,14 +176,26 @@ export function PasswordStrengthMeter({
           })}
         </div>
 
-        <span
-          className={`shrink-0 text-[11px] font-semibold ${
-            password.length > 0
-              ? meta.textClass
-              : "text-slate-400 dark:text-slate-500"
-          }`}
-        >
-          {password.length > 0 ? meta.label : "Belum diisi"}
+        <span className="flex shrink-0 items-center gap-1.5 text-[11px]">
+          <span
+            className={`font-mono tabular-nums ${
+              password.length >= 8
+                ? "text-emerald-600 dark:text-emerald-400"
+                : "text-slate-400 dark:text-slate-500"
+            }`}
+          >
+            {password.length >= 8 ? `${password.length} kar.` : `${password.length}/8`}
+          </span>
+          <span className="text-slate-300 dark:text-slate-700">·</span>
+          <span
+            className={`font-semibold ${
+              password.length > 0
+                ? meta.textClass
+                : "text-slate-400 dark:text-slate-500"
+            }`}
+          >
+            {password.length > 0 ? meta.label : "Belum diisi"}
+          </span>
         </span>
       </div>
 
