@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { TypedConfirmModal } from "@/components/ui/typed-confirm-modal";
 import { UserRole, getRoleLabel } from "@/lib/roles";
 import { formatDateId } from "@/lib/utils";
 import type { RegistrationMode } from "@/lib/registration-settings";
@@ -150,8 +151,13 @@ export function UsersClient({
     text: string;
   } | null>(null);
 
-  // Delete state
-  const [deletingUserId, setDeletingUserId] = React.useState<string | null>(
+  // Delete & checklist bulk-delete state
+  const [selectedUserIds, setSelectedUserIds] = React.useState<string[]>([]);
+  const [usersToDelete, setUsersToDelete] = React.useState<ManagedUserItem[]>(
+    []
+  );
+  const [deletingUsers, setDeletingUsers] = React.useState(false);
+  const [deleteUsersError, setDeleteUsersError] = React.useState<string | null>(
     null
   );
 
@@ -315,31 +321,80 @@ export function UsersClient({
     router.refresh();
   }
 
-  async function handleDeleteUser(user: ManagedUserItem) {
-    if (
-      !window.confirm(
-        `Apakah Anda yakin ingin menghapus akun "${user.name}" (${user.email}) secara permanen?`
-      )
-    ) {
-      return;
-    }
+  const deletableVisibleUsers = filtered.filter((u) => u.id !== realUserId);
+  const allVisibleSelected =
+    deletableVisibleUsers.length > 0 &&
+    deletableVisibleUsers.every((u) => selectedUserIds.includes(u.id));
 
-    setDeletingUserId(user.id);
-    try {
-      const res = await fetch(
-        `/api/users?userId=${encodeURIComponent(user.id)}`,
-        {
-          method: "DELETE",
-        }
-      );
-      if (res.ok) {
-        router.refresh();
-      } else {
-        const data = await res.json().catch(() => ({}));
-        window.alert(data.error || "Gagal menghapus pengguna.");
+  function toggleSelectUser(userId: string) {
+    if (userId === realUserId) return;
+    setSelectedUserIds((prev) =>
+      prev.includes(userId)
+        ? prev.filter((id) => id !== userId)
+        : [...prev, userId]
+    );
+  }
+
+  function toggleSelectAllVisible() {
+    if (allVisibleSelected) {
+      const visibleSet = new Set(deletableVisibleUsers.map((u) => u.id));
+      setSelectedUserIds((prev) => prev.filter((id) => !visibleSet.has(id)));
+    } else {
+      const next = new Set(selectedUserIds);
+      for (const u of deletableVisibleUsers) {
+        next.add(u.id);
       }
+      setSelectedUserIds(Array.from(next));
+    }
+  }
+
+  function openSingleDeleteUser(user: ManagedUserItem) {
+    setDeleteUsersError(null);
+    setUsersToDelete([user]);
+  }
+
+  function openBulkDeleteUsers() {
+    const targets = approvedUsers.filter(
+      (u) => selectedUserIds.includes(u.id) && u.id !== realUserId
+    );
+    if (targets.length === 0) return;
+    setDeleteUsersError(null);
+    setUsersToDelete(targets);
+  }
+
+  async function handleConfirmDeleteUsers() {
+    if (usersToDelete.length === 0) return;
+    setDeletingUsers(true);
+    setDeleteUsersError(null);
+    try {
+      const ids = usersToDelete.map((u) => u.id);
+      const res =
+        ids.length === 1
+          ? await fetch(`/api/users?userId=${encodeURIComponent(ids[0])}`, {
+              method: "DELETE",
+            })
+          : await fetch("/api/users", {
+              method: "DELETE",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userIds: ids }),
+            });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDeleteUsersError(data.error || "Gagal menghapus akun pengguna.");
+        return;
+      }
+
+      const deletedSet = new Set(ids);
+      setSelectedUserIds((prev) => prev.filter((id) => !deletedSet.has(id)));
+      setUsersToDelete([]);
+      setModeNotice(
+        data.message || `${ids.length} akun pengguna berhasil dihapus.`
+      );
+      router.refresh();
+    } catch {
+      setDeleteUsersError("Gagal menghubungi peladen. Periksa koneksi Anda.");
     } finally {
-      setDeletingUserId(null);
+      setDeletingUsers(false);
     }
   }
 
@@ -1268,11 +1323,51 @@ export function UsersClient({
           </div>
         </div>
 
+        {selectedUserIds.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-200/80 bg-rose-50/80 px-4 py-2.5 text-[12.5px] dark:border-rose-900/60 dark:bg-rose-950/30">
+            <span className="font-medium text-rose-800 dark:text-rose-200">
+              {selectedUserIds.length} akun dipilih
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedUserIds([])}
+                className="h-[30px] rounded-[7px] px-2.5 text-[12px] font-medium text-slate-600 hover:bg-white/80 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Batal pilih
+              </button>
+              <button
+                type="button"
+                onClick={openBulkDeleteUsers}
+                className="inline-flex h-[30px] items-center gap-1.5 rounded-[7px] bg-rose-600 px-3 text-[12px] font-semibold text-white transition hover:bg-rose-700"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Hapus Terpilih ({selectedUserIds.length})</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px]">
             <thead>
               <tr className="border-b border-[#e1e8f0] bg-[#f8fafc] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
-                <th className="px-5 py-3.5">Nama & NIP Pegawai</th>
+                <th className="w-11 pl-4 pr-2 py-3.5">
+                  <button
+                    type="button"
+                    disabled={deletableVisibleUsers.length === 0}
+                    onClick={toggleSelectAllVisible}
+                    aria-label="Pilih semua akun"
+                    className={`flex h-4 w-4 items-center justify-center rounded border transition disabled:opacity-40 ${
+                      allVisibleSelected
+                        ? "border-[#10345b] bg-[#10345b] text-white dark:border-blue-500 dark:bg-blue-600"
+                        : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800"
+                    }`}
+                  >
+                    {allVisibleSelected && <Check className="h-3 w-3" />}
+                  </button>
+                </th>
+                <th className="px-4 py-3.5">Nama & NIP Pegawai</th>
                 <th className="px-4 py-3.5">Surel & Jabatan</th>
                 <th className="px-4 py-3.5">Peran (RBAC)</th>
                 <th className="px-4 py-3.5">Unit Kerja / OPD</th>
@@ -1286,13 +1381,37 @@ export function UsersClient({
               {filtered.map((user) => {
                 const isCurrentlyImpersonated =
                   isImpersonating && activeEffectiveUserId === user.id;
+                const isSelected = selectedUserIds.includes(user.id);
+                const isSelf = user.id === realUserId;
 
                 return (
                   <tr
                     key={user.id}
-                    className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                    className={
+                      isSelected
+                        ? "bg-rose-50/40 dark:bg-rose-950/20"
+                        : "hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
+                    }
                   >
-                    <td className="px-5 py-4">
+                    <td className="pl-4 pr-2 py-4">
+                      {!isSelf ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleSelectUser(user.id)}
+                          aria-label={`Pilih ${user.name}`}
+                          className={`flex h-4 w-4 items-center justify-center rounded border transition ${
+                            isSelected
+                              ? "border-rose-600 bg-rose-600 text-white"
+                              : "border-slate-300 bg-white hover:border-slate-400 dark:border-slate-600 dark:bg-slate-800"
+                          }`}
+                        >
+                          {isSelected && <Check className="h-3 w-3" />}
+                        </button>
+                      ) : (
+                        <span className="block h-4 w-4" />
+                      )}
+                    </td>
+                    <td className="px-4 py-4">
                       <p className="font-bold text-[#142b45] dark:text-white">
                         {user.name}
                       </p>
@@ -1390,8 +1509,8 @@ export function UsersClient({
                         {user.id !== realUserId && (
                           <button
                             type="button"
-                            disabled={deletingUserId === user.id}
-                            onClick={() => handleDeleteUser(user)}
+                            disabled={deletingUsers}
+                            onClick={() => openSingleDeleteUser(user)}
                             className="inline-flex items-center justify-center rounded-[7px] border border-rose-200 bg-rose-50/70 p-1.5 text-rose-600 hover:bg-rose-100 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
                             title="Hapus Pengguna Permanen"
                           >
@@ -2077,6 +2196,60 @@ export function UsersClient({
           </div>
         </div>
       )}
+
+      {/* Modal Konfirmasi Mengetik: Hapus Akun (Satuan maupun Massal) */}
+      <TypedConfirmModal
+        open={usersToDelete.length > 0}
+        title={
+          usersToDelete.length === 1
+            ? "Hapus Akun Pengguna"
+            : `Hapus ${usersToDelete.length} Akun Pengguna`
+        }
+        description={
+          usersToDelete.length === 1 ? (
+            <p>
+              Akun <strong>{usersToDelete[0]?.name}</strong> (
+              <span className="font-mono text-[12px]">
+                {usersToDelete[0]?.email}
+              </span>
+              ) akan dihapus secara permanen dan tidak dapat dipulihkan.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <p>
+                Sebanyak <strong>{usersToDelete.length} akun</strong> berikut
+                akan dihapus secara permanen:
+              </p>
+              <ul className="max-h-28 space-y-1 overflow-y-auto rounded-[8px] border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] dark:border-slate-800 dark:bg-slate-800/60">
+                {usersToDelete.slice(0, 6).map((u) => (
+                  <li key={u.id} className="truncate">
+                    • <span className="font-medium">{u.name}</span> ({u.email})
+                  </li>
+                ))}
+                {usersToDelete.length > 6 && (
+                  <li className="text-slate-400">
+                    ...dan {usersToDelete.length - 6} akun lainnya
+                  </li>
+                )}
+              </ul>
+            </div>
+          )
+        }
+        confirmPhrase={
+          usersToDelete.length === 1
+            ? "HAPUS AKUN"
+            : `HAPUS ${usersToDelete.length} AKUN`
+        }
+        confirmButtonLabel={
+          usersToDelete.length === 1
+            ? "Hapus Akun"
+            : `Hapus ${usersToDelete.length} Akun`
+        }
+        loading={deletingUsers}
+        error={deleteUsersError}
+        onClose={() => setUsersToDelete([])}
+        onConfirm={handleConfirmDeleteUsers}
+      />
     </div>
   );
 }

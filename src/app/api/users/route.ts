@@ -488,16 +488,51 @@ export async function DELETE(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId");
+    const queryUserId = searchParams.get("userId")?.trim();
 
-    if (!userId) {
-      return NextResponse.json(
-        { error: "ID pengguna tidak ditemukan." },
-        { status: 400 }
-      );
+    // 1. Hapus massal melalui body JSON { userIds: string[] }
+    if (!queryUserId) {
+      const body = await request.json().catch(() => null);
+      const rawIds = Array.isArray(body?.userIds) ? body.userIds : [];
+      const cleanedIds = Array.from(
+        new Set(
+          rawIds
+            .map((id: unknown) => String(id || "").trim())
+            .filter(Boolean)
+        )
+      ) as string[];
+
+      if (cleanedIds.length === 0) {
+        return NextResponse.json(
+          { error: "Pilih minimal satu akun pengguna untuk dihapus." },
+          { status: 400 }
+        );
+      }
+
+      const safeIds = cleanedIds.filter((id) => id !== session.realUser.id);
+      if (safeIds.length === 0) {
+        return NextResponse.json(
+          {
+            error:
+              "Anda tidak dapat menghapus akun Superadmin utama Anda sendiri.",
+          },
+          { status: 400 }
+        );
+      }
+
+      const deleted = await prisma.user.deleteMany({
+        where: { id: { in: safeIds } },
+      });
+
+      return NextResponse.json({
+        success: true,
+        deletedCount: deleted.count,
+        message: `${deleted.count} akun pengguna berhasil dihapus secara permanen.`,
+      });
     }
 
-    if (userId === session.realUser.id) {
+    // 2. Hapus satuan melalui query ?userId=...
+    if (queryUserId === session.realUser.id) {
       return NextResponse.json(
         { error: "Anda tidak dapat menghapus akun Superadmin utama Anda sendiri." },
         { status: 400 }
@@ -505,11 +540,12 @@ export async function DELETE(request: Request) {
     }
 
     await prisma.user.delete({
-      where: { id: userId },
+      where: { id: queryUserId },
     });
 
     return NextResponse.json({
       success: true,
+      deletedCount: 1,
       message: "Akun pengguna berhasil dihapus secara permanen.",
     });
   } catch (error) {

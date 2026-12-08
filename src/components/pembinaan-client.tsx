@@ -17,9 +17,11 @@ import {
   X,
   FileSpreadsheet,
   Upload,
+  Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { TypedConfirmModal } from "@/components/ui/typed-confirm-modal";
 import { formatDateId } from "@/lib/utils";
 
 const MONTH_NAMES_ID = [
@@ -103,16 +105,53 @@ export function PembinaanClient({
   schedules,
   opds,
   canManage,
+  isSuperadmin = false,
   defaultPembinaName,
 }: {
   schedules: ScheduleItem[];
   opds: Array<{ id: string; name: string; shortName: string }>;
   canManage: boolean;
+  isSuperadmin?: boolean;
   defaultPembinaName: string;
 }) {
   const router = useRouter();
   const [viewMode, setViewMode] = React.useState<"list" | "calendar">("list");
   const [search, setSearch] = React.useState("");
+  const [showClearSchedulesModal, setShowClearSchedulesModal] =
+    React.useState(false);
+  const [clearingSchedules, setClearingSchedules] = React.useState(false);
+  const [clearSchedulesError, setClearSchedulesError] = React.useState<
+    string | null
+  >(null);
+  const [clearSchedulesNotice, setClearSchedulesNotice] = React.useState<
+    string | null
+  >(null);
+
+  async function handleClearAllSchedules() {
+    setClearingSchedules(true);
+    setClearSchedulesError(null);
+    try {
+      const res = await fetch("/api/pembinaan?action=clear-all", {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setClearSchedulesError(
+          data.error || "Gagal mengosongkan jadwal pembinaan."
+        );
+        return;
+      }
+      setShowClearSchedulesModal(false);
+      setClearSchedulesNotice(
+        data.message || "Seluruh jadwal pembinaan berhasil dikosongkan."
+      );
+      router.refresh();
+    } catch {
+      setClearSchedulesError("Gagal menghubungi peladen. Periksa koneksi Anda.");
+    } finally {
+      setClearingSchedules(false);
+    }
+  }
   const [selectedOpd, setSelectedOpd] = React.useState("ALL");
   const [selectedStatus, setSelectedStatus] = React.useState("ALL");
   const [selectedTopic, setSelectedTopic] = React.useState("ALL");
@@ -496,8 +535,37 @@ export function PembinaanClient({
               </button>
             </>
           )}
+
+          {isSuperadmin && (
+            <button
+              type="button"
+              disabled={schedules.length === 0}
+              onClick={() => {
+                setClearSchedulesError(null);
+                setShowClearSchedulesModal(true);
+              }}
+              className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-rose-200 bg-rose-50/80 px-3 text-[12.5px] font-medium text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-45 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+              title="Kosongkan seluruh jadwal pembinaan"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Kosongkan Jadwal</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {clearSchedulesNotice && (
+        <div className="flex items-center justify-between gap-2 rounded-[8px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[12.5px] font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <span>{clearSchedulesNotice}</span>
+          <button
+            type="button"
+            onClick={() => setClearSchedulesNotice(null)}
+            className="rounded p-0.5 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Ringkasan Angka Ringkas */}
       <div className="grid grid-cols-3 gap-3">
@@ -1273,6 +1341,24 @@ export function PembinaanClient({
           </div>
         </div>
       )}
+
+      {/* Modal Konfirmasi Mengetik: Kosongkan Seluruh Jadwal Pembinaan */}
+      <TypedConfirmModal
+        open={showClearSchedulesModal}
+        title="Kosongkan Semua Jadwal"
+        description={
+          <p>
+            Seluruh <strong>{schedules.length} agenda</strong> jadwal pembinaan
+            akan dihapus permanen dari kalender dan daftar kegiatan.
+          </p>
+        }
+        confirmPhrase="KOSONGKAN JADWAL"
+        confirmButtonLabel="Kosongkan Jadwal"
+        loading={clearingSchedules}
+        error={clearSchedulesError}
+        onClose={() => setShowClearSchedulesModal(false)}
+        onConfirm={handleClearAllSchedules}
+      />
     </div>
   );
 }

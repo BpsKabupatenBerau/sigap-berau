@@ -396,3 +396,50 @@ export async function POST(request: Request) {
     );
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const session = await getActiveSession();
+    if (!session || session.realUser.role !== "SUPERADMIN") {
+      return NextResponse.json(
+        {
+          error:
+            "Akses ditolak. Hanya Superadmin yang dapat mengosongkan jadwal pembinaan.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const action = searchParams.get("action");
+
+    if (action === "clear-all") {
+      const deleted = await prisma.coachingSchedule.deleteMany({});
+      return NextResponse.json({
+        success: true,
+        deletedCount: deleted.count,
+        message: `Seluruh jadwal pembinaan berhasil dikosongkan (${deleted.count} agenda dihapus).`,
+      });
+    }
+
+    const id = searchParams.get("id")?.trim();
+    if (!id) {
+      return NextResponse.json(
+        { error: "Parameter aksi atau ID jadwal tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.coachingSchedule.delete({ where: { id } });
+    return NextResponse.json({
+      success: true,
+      message: "Agenda pembinaan berhasil dihapus.",
+    });
+  } catch (error) {
+    console.error("Delete coaching schedule error:", error);
+    return NextResponse.json(
+      { error: "Gagal menghapus jadwal pembinaan." },
+      { status: 500 }
+    );
+  }
+}

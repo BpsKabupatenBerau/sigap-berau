@@ -30,6 +30,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { TypedConfirmModal } from "@/components/ui/typed-confirm-modal";
 import { EpssUploadTour } from "@/components/epss-upload-tour";
 import {
   PdfViewerModal,
@@ -262,6 +263,12 @@ export function EpssWorkspaceClient({
     null
   );
   const [epssTourReplayCount, setEpssTourReplayCount] = React.useState(0);
+  const [showClearOpdModal, setShowClearOpdModal] = React.useState(false);
+  const [clearingOpdEpss, setClearingOpdEpss] = React.useState(false);
+  const [clearOpdError, setClearOpdError] = React.useState<string | null>(null);
+  const [clearOpdNotice, setClearOpdNotice] = React.useState<string | null>(
+    null
+  );
 
   const firstIndicator = React.useMemo(
     () => domains[0]?.aspects[0]?.indicators[0] ?? null,
@@ -479,6 +486,33 @@ export function EpssWorkspaceClient({
     }
   }
 
+  async function handleClearOpdEpss() {
+    setClearingOpdEpss(true);
+    setClearOpdError(null);
+    try {
+      const res = await fetch(
+        `/api/epss/upload?action=clear-opd&opdId=${encodeURIComponent(
+          selectedOpd.id
+        )}&periodYear=${encodeURIComponent(String(selectedYear))}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setClearOpdError(data.error || "Gagal mengosongkan isian EPSS OPD.");
+        return;
+      }
+      setShowClearOpdModal(false);
+      setClearOpdNotice(
+        data.message || `Isian EPSS ${selectedOpd.shortName} berhasil dikosongkan.`
+      );
+      router.refresh();
+    } catch {
+      setClearOpdError("Gagal menghubungi peladen. Periksa koneksi Anda.");
+    } finally {
+      setClearingOpdEpss(false);
+    }
+  }
+
   function handleExportCsv() {
     const rows: string[] = [
       "Kode Domain,Nama Domain,Kode Aspek,Nama Aspek,Kode Indikator,Nama Indikator,Bobot IPS (%),Status,Skor Mandiri OPD,Skor Kematangan BPS,Jumlah Bukti,Catatan Pembina",
@@ -610,8 +644,39 @@ export function EpssWorkspaceClient({
             <Download className="h-3.5 w-3.5 text-slate-500" />
             <span>Ekspor CSV</span>
           </button>
+
+          {effectiveRole === "SUPERADMIN" && (
+            <button
+              type="button"
+              disabled={
+                selectedOpd.filledCount === 0 && selectedOpd.documentCount === 0
+              }
+              onClick={() => {
+                setClearOpdError(null);
+                setShowClearOpdModal(true);
+              }}
+              className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-rose-200 bg-rose-50/80 px-3 text-[12.5px] font-medium text-rose-700 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-45 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+              title={`Kosongkan seluruh isian EPSS ${selectedOpd.shortName}`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Kosongkan EPSS</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {clearOpdNotice && (
+        <div className="flex items-center justify-between gap-2 rounded-[8px] border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-[12.5px] font-medium text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <span>{clearOpdNotice}</span>
+          <button
+            type="button"
+            onClick={() => setClearOpdNotice(null)}
+            className="rounded p-0.5 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Satu-satunya Pemilih OPD untuk Pembina/Superadmin (ringkas, tanpa duplikasi dropdown) */}
       {canReview && (
@@ -1932,6 +1997,26 @@ export function EpssWorkspaceClient({
       <PdfViewerModal
         document={previewDoc}
         onClose={() => setPreviewDoc(null)}
+      />
+
+      {/* Modal Konfirmasi Mengetik: Kosongkan Isian EPSS Satu OPD (Superadmin) */}
+      <TypedConfirmModal
+        open={showClearOpdModal}
+        title={`Kosongkan Isian EPSS (${selectedOpd.shortName})`}
+        description={
+          <p>
+            Seluruh isian EPSS <strong>{selectedOpd.name}</strong> pada Periode{" "}
+            <strong>{selectedYear}</strong> ({selectedOpd.filledCount} indikator
+            terisi, {selectedOpd.documentCount} berkas bukti, skor, dan catatan
+            reviu) akan dihapus permanen. Data OPD lain tidak terpengaruh.
+          </p>
+        }
+        confirmPhrase={`KOSONGKAN ${selectedOpd.shortName.toUpperCase()}`}
+        confirmButtonLabel="Kosongkan EPSS"
+        loading={clearingOpdEpss}
+        error={clearOpdError}
+        onClose={() => setShowClearOpdModal(false)}
+        onConfirm={handleClearOpdEpss}
       />
 
       {/* Tutorial GSAP Cara Unggah Bukti EPSS (Otomatis untuk Operator OPD) */}

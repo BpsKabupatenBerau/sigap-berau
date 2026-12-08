@@ -42,12 +42,16 @@ export default async function PembinaanPage() {
   const canManage =
     session.effectiveUser.role === "PEMBINA_SEKTORAL" ||
     session.effectiveUser.role === "SUPERADMIN";
+  const isSuperadmin =
+    session.realUser.role === "SUPERADMIN" &&
+    session.effectiveUser.role === "SUPERADMIN";
 
   return (
     <PembinaanClient
       schedules={serialized}
       opds={opds}
       canManage={canManage}
+      isSuperadmin={isSuperadmin}
       defaultPembinaName={session.effectiveUser.name}
     />
   );

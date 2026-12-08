@@ -275,6 +275,73 @@ export async function DELETE(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
+    const action = searchParams.get("action");
+
+    // Superadmin: Kosongkan seluruh isian & dokumen bukti EPSS satu OPD pada periode tertentu
+    if (action === "clear-opd") {
+      if (session.realUser.role !== "SUPERADMIN") {
+        return NextResponse.json(
+          {
+            error:
+              "Akses ditolak. Hanya Superadmin yang dapat mengosongkan isian EPSS OPD.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const opdId = searchParams.get("opdId")?.trim();
+      const periodYear = Number(searchParams.get("periodYear") || 2026);
+
+      if (!opdId || Number.isNaN(periodYear)) {
+        return NextResponse.json(
+          { error: "Parameter OPD dan periode tahun wajib diisi." },
+          { status: 400 }
+        );
+      }
+
+      const targetOpd = await prisma.opd.findUnique({
+        where: { id: opdId },
+        select: { id: true, name: true, shortName: true },
+      });
+
+      if (!targetOpd) {
+        return NextResponse.json(
+          { error: "Data OPD tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+
+      const submissions = await prisma.epssSubmission.findMany({
+        where: { opdId, periodYear },
+        include: { documents: { select: { filePath: true } } },
+      });
+
+      let clearedDocuments = 0;
+      for (const sub of submissions) {
+        for (const doc of sub.documents) {
+          clearedDocuments += 1;
+          if (doc.filePath) {
+            try {
+              await deleteFromSupabaseByUrl(doc.filePath);
+            } catch {
+              // Tetap lanjut menghapus data DB walau berkas storage sudah tidak ada
+            }
+          }
+        }
+      }
+
+      const deleted = await prisma.epssSubmission.deleteMany({
+        where: { opdId, periodYear },
+      });
+
+      return NextResponse.json({
+        success: true,
+        clearedSubmissions: deleted.count,
+        clearedDocuments,
+        message: `Isian EPSS ${targetOpd.shortName} (Periode ${periodYear}) berhasil dikosongkan (${deleted.count} indikator, ${clearedDocuments} berkas).`,
+      });
+    }
+
     const documentId = searchParams.get("documentId");
     if (!documentId) {
       return NextResponse.json(
