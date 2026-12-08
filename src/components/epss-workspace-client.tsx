@@ -25,9 +25,11 @@ import {
   X,
   CheckCircle2,
   AlertCircle,
+  HelpCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
+import { EpssUploadTour } from "@/components/epss-upload-tour";
 import {
   PdfViewerModal,
   ViewableDocument,
@@ -258,6 +260,12 @@ export function EpssWorkspaceClient({
   const [inlineSavingId, setInlineSavingId] = React.useState<string | null>(
     null
   );
+  const [epssTourReplayCount, setEpssTourReplayCount] = React.useState(0);
+
+  const firstIndicator = React.useMemo(
+    () => domains[0]?.aspects[0]?.indicators[0] ?? null,
+    [domains]
+  );
 
   const canUpload =
     effectiveRole === "SUPERADMIN" ||
@@ -265,6 +273,39 @@ export function EpssWorkspaceClient({
 
   const canReview =
     effectiveRole === "PEMBINA_SEKTORAL" || effectiveRole === "SUPERADMIN";
+
+  const handlePrepareEpssTourTable = React.useCallback(() => {
+    setSelectedDomainFilter("ALL");
+    setSelectedStatusFilter("ALL");
+    setSearchQuery("");
+    const firstDomain = domains[0];
+    const firstAspect = firstDomain?.aspects[0];
+    if (firstDomain) {
+      setExpandedDomains((prev) => ({ ...prev, [firstDomain.code]: true }));
+    }
+    if (firstAspect) {
+      setExpandedAspects((prev) => ({ ...prev, [firstAspect.id]: true }));
+    }
+  }, [domains]);
+
+  const handleRequestSampleModal = React.useCallback(
+    (shouldOpen: boolean) => {
+      if (shouldOpen) {
+        if (!firstIndicator) return;
+        setUploadModalIndicator(firstIndicator);
+        setUploadSelfScore(firstIndicator.submission?.selfScore || 3);
+        setUploadPageRef(firstIndicator.submission?.pageReference || "");
+        setUploadNarrative(firstIndicator.submission?.narrative || "");
+        setUploadFile(null);
+        setReplaceDocId("");
+        setUploadError(null);
+        setUploadSuccess(null);
+      } else {
+        setUploadModalIndicator(null);
+      }
+    },
+    [firstIndicator]
+  );
 
   const basePath = "/dashboard/epss";
 
@@ -548,6 +589,17 @@ export function EpssWorkspaceClient({
             ))}
           </select>
 
+          {canUpload && firstIndicator && (
+            <button
+              type="button"
+              onClick={() => setEpssTourReplayCount((c) => c + 1)}
+              className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-[#087f80]/30 bg-teal-50/70 px-3 text-[12.5px] font-medium text-[#087f80] transition hover:bg-teal-50 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-300 dark:hover:bg-teal-950/70"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>Panduan Unggah</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleExportCsv}
@@ -651,7 +703,10 @@ export function EpssWorkspaceClient({
       {/* Tabel Bertingkat (Domain ▸ Aspek ▸ Indikator) */}
       <div className="overflow-hidden rounded-[12px] border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
         {/* Bilah Kontrol Atas */}
-        <div className="border-b border-slate-200/90 p-3.5 dark:border-slate-800">
+        <div
+          data-epss-tour="epss-controls"
+          className="border-b border-slate-200/90 p-3.5 dark:border-slate-800"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
@@ -1072,6 +1127,11 @@ export function EpssWorkspaceClient({
                                             <div className="mt-1 flex flex-wrap items-center gap-2.5">
                                               <button
                                                 type="button"
+                                                data-epss-tour={
+                                                  ind.id === firstIndicator?.id
+                                                    ? "epss-first-rubric"
+                                                    : undefined
+                                                }
                                                 onClick={() =>
                                                   setRubricModalIndicator(ind)
                                                 }
@@ -1253,6 +1313,11 @@ export function EpssWorkspaceClient({
                                           {canUpload && (
                                             <button
                                               type="button"
+                                              data-epss-tour={
+                                                ind.id === firstIndicator?.id
+                                                  ? "epss-first-upload"
+                                                  : undefined
+                                              }
                                               onClick={() =>
                                                 openUploadModal(ind)
                                               }
@@ -1392,7 +1457,8 @@ export function EpssWorkspaceClient({
               onSubmit={handleUploadSubmit}
               className="mt-4 space-y-4 text-[13px]"
             >
-              {/* Level Mandiri 1-5 */}
+              {/* Level Mandiri 1-5 & Penjelasan Kriteria */}
+              <div data-epss-tour="epss-modal-level" className="space-y-3">
               <div>
                 <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
                   Klaim Tingkat Kematangan (Level 1–5)
@@ -1494,9 +1560,10 @@ export function EpssWorkspaceClient({
                   </div>
                 );
               })()}
+              </div>
 
               {/* Unggah Berkas Bukti */}
-              <div>
+              <div data-epss-tour="epss-modal-file">
                 <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
                   Berkas Bukti (.pdf, .zip, .docx · maks. 5 MB)
                 </label>
@@ -1513,7 +1580,8 @@ export function EpssWorkspaceClient({
                 )}
               </div>
 
-              {/* Keterangan (Opsional) */}
+              {/* Keterangan (Opsional) & Tombol Simpan */}
+              <div data-epss-tour="epss-modal-submit" className="space-y-4">
               <div>
                 <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
                   Keterangan{" "}
@@ -1548,6 +1616,7 @@ export function EpssWorkspaceClient({
                       : "Simpan Bukti"}
                   </span>
                 </button>
+              </div>
               </div>
             </form>
           </div>
@@ -1857,6 +1926,17 @@ export function EpssWorkspaceClient({
         document={previewDoc}
         onClose={() => setPreviewDoc(null)}
       />
+
+      {/* Tutorial GSAP Cara Unggah Bukti EPSS (Otomatis untuk Operator OPD) */}
+      {canUpload && firstIndicator && (
+        <EpssUploadTour
+          storageKey={`sigap_berau_epss_upload_tour_v1_${selectedOpd.id}_${effectiveRole}`}
+          autoStart={effectiveRole === "OPERATOR_OPD"}
+          replaySignal={epssTourReplayCount}
+          onPrepareTable={handlePrepareEpssTourTable}
+          onRequestSampleModal={handleRequestSampleModal}
+        />
+      )}
     </div>
   );
 }

@@ -24,8 +24,10 @@ import {
   Sun,
   Moon,
   Monitor,
+  HelpCircle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { OnboardingTour } from "@/components/onboarding-tour";
 import { ActiveSession, getRoleLabel } from "@/lib/roles";
 import { cn, formatDateId } from "@/lib/utils";
 
@@ -66,6 +68,7 @@ export function DashboardShell({
   const [switchingRole, setSwitchingRole] = React.useState(false);
   const [notifOpen, setNotifOpen] = React.useState(false);
   const [accountOpen, setAccountOpen] = React.useState(false);
+  const [tourReplayCount, setTourReplayCount] = React.useState(0);
   const [notifFilter, setNotifFilter] = React.useState<
     "ALL" | "EPSS_SUBMISSION" | "ASSESSMENT_SUBMISSION"
   >("ALL");
@@ -178,6 +181,7 @@ export function DashboardShell({
     {
       href: "/dashboard",
       label: "Beranda",
+      tourId: "nav-dashboard",
       icon: LayoutDashboard,
       exact: true,
       show: true,
@@ -185,6 +189,7 @@ export function DashboardShell({
     {
       href: "/dashboard/pembinaan",
       label: "Jadwal Pembinaan",
+      tourId: "nav-pembinaan",
       icon: CalendarDays,
       exact: false,
       show: true,
@@ -192,6 +197,7 @@ export function DashboardShell({
     {
       href: "/dashboard/materi",
       label: "Materi",
+      tourId: "nav-materi",
       icon: Library,
       exact: false,
       show: true,
@@ -199,6 +205,7 @@ export function DashboardShell({
     {
       href: "/dashboard/asesmen",
       label: "Asesmen",
+      tourId: "nav-asesmen",
       icon: ClipboardList,
       exact: false,
       show: true,
@@ -206,6 +213,7 @@ export function DashboardShell({
     {
       href: "/dashboard/epss",
       label: "Penilaian EPSS",
+      tourId: "nav-epss",
       icon: ClipboardCheck,
       exact: false,
       show: true,
@@ -213,6 +221,7 @@ export function DashboardShell({
     {
       href: "/dashboard/users",
       label: "Pengguna & OPD",
+      tourId: "nav-users",
       icon: Users,
       exact: false,
       show: realUser.role === "SUPERADMIN",
@@ -308,6 +317,7 @@ export function DashboardShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  data-tour={item.tourId}
                   onClick={() => setMobileOpen(false)}
                   title={collapsed ? item.label : undefined}
                   className={cn(
@@ -428,6 +438,21 @@ export function DashboardShell({
               </div>
             )}
 
+            {/* Tombol Panduan / Ulangi Tutorial */}
+            <button
+              type="button"
+              onClick={() => {
+                setNotifOpen(false);
+                setAccountOpen(false);
+                setTourReplayCount((c) => c + 1);
+              }}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-[#142b45] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
+              title="Ulangi panduan aplikasi"
+              aria-label="Ulangi panduan aplikasi"
+            >
+              <HelpCircle className="h-[18px] w-[18px]" />
+            </button>
+
             {/* Notifikasi */}
             <div className="relative">
               <button
@@ -547,7 +572,7 @@ export function DashboardShell({
             </div>
 
             {/* Menu Akun Tunggal (Edit Profil, Tema, Keluar) */}
-            <div className="relative">
+            <div className="relative" data-tour="topbar-account">
               <button
                 type="button"
                 onClick={() => {
@@ -657,6 +682,14 @@ export function DashboardShell({
           © 2026 BPS Kabupaten Berau · SIGAP BERAU
         </footer>
       </div>
+
+      {/* Tutorial Awal Interaktif (GSAP) */}
+      <OnboardingTour
+        userId={effectiveUser.id}
+        userName={effectiveUser.name}
+        role={effectiveUser.role}
+        replaySignal={tourReplayCount}
+      />
 
       {/* Modal Edit Profil */}
       {showProfileModal && (
