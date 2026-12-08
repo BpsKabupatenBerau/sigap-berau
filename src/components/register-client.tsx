@@ -5,13 +5,17 @@ import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
+  Check,
   CheckCircle2,
   Eye,
   EyeOff,
   Lock,
+  X,
 } from "lucide-react";
+import gsap from "gsap";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { PasswordStrengthMeter } from "@/components/ui/password-strength";
 import type { RegistrationMode } from "@/lib/registration-settings";
 
 export function RegisterClient({
@@ -27,7 +31,10 @@ export function RegisterClient({
   const [opdName, setOpdName] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [passwordFocused, setPasswordFocused] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
+  const passwordFieldRef = React.useRef<HTMLDivElement | null>(null);
+  const confirmFieldRef = React.useRef<HTMLDivElement | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [doneResult, setDoneResult] = React.useState<{
@@ -46,6 +53,21 @@ export function RegisterClient({
     [existingOpds]
   );
 
+  function shakeField(el: HTMLElement | null) {
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.fromTo(
+      el,
+      { x: 0 },
+      {
+        keyframes: [{ x: -6 }, { x: 6 }, { x: -4 }, { x: 4 }, { x: 0 }],
+        duration: 0.34,
+        ease: "power2.out",
+        clearProps: "transform",
+      }
+    );
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -54,12 +76,15 @@ export function RegisterClient({
       setError("Silakan pilih atau tuliskan nama OPD Anda.");
       return;
     }
-    if (password.length < 6) {
-      setError("Kata sandi minimal 6 karakter.");
+    if (password.length < 8) {
+      setError("Kata sandi minimal 8 karakter.");
+      setPasswordFocused(true);
+      shakeField(passwordFieldRef.current);
       return;
     }
     if (password !== confirmPassword) {
       setError("Konfirmasi kata sandi tidak cocok.");
+      shakeField(confirmFieldRef.current);
       return;
     }
 
@@ -282,7 +307,7 @@ export function RegisterClient({
                   />
                 </div>
 
-                <div>
+                <div ref={passwordFieldRef}>
                   <label
                     htmlFor="reg-password"
                     className="block text-[13px] font-medium text-[#142b45] dark:text-slate-200"
@@ -294,10 +319,11 @@ export function RegisterClient({
                       id="reg-password"
                       type={showPassword ? "text" : "password"}
                       required
-                      minLength={6}
+                      minLength={8}
                       value={password}
+                      onFocus={() => setPasswordFocused(true)}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimal 6 karakter"
+                      placeholder="Minimal 8 karakter"
                       className="h-[42px] w-full rounded-[8px] border border-slate-200 bg-white px-3.5 pr-10 text-[13.5px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                     />
                     <button
@@ -313,25 +339,60 @@ export function RegisterClient({
                       )}
                     </button>
                   </div>
+
+                  <PasswordStrengthMeter
+                    password={password}
+                    visible={passwordFocused || password.length > 0}
+                  />
                 </div>
 
-                <div>
+                <div ref={confirmFieldRef}>
                   <label
                     htmlFor="reg-confirm"
                     className="block text-[13px] font-medium text-[#142b45] dark:text-slate-200"
                   >
                     Konfirmasi Kata Sandi
                   </label>
-                  <input
-                    id="reg-confirm"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    minLength={6}
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi kata sandi"
-                    className="mt-1 h-[42px] w-full rounded-[8px] border border-slate-200 bg-white px-3.5 text-[13.5px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-                  />
+                  <div className="relative mt-1">
+                    <input
+                      id="reg-confirm"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Ulangi kata sandi"
+                      className={`h-[42px] w-full rounded-[8px] border bg-white px-3.5 pr-9 text-[13.5px] text-[#142b45] placeholder:text-slate-400 focus:outline-none focus:ring-2 dark:bg-slate-900 dark:text-white ${
+                        confirmPassword.length === 0
+                          ? "border-slate-200 focus:border-[#1557b0] focus:ring-[#1557b0]/20 dark:border-slate-700"
+                          : password === confirmPassword
+                          ? "border-emerald-400 focus:border-emerald-500 focus:ring-emerald-500/20 dark:border-emerald-700"
+                          : "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-700"
+                      }`}
+                    />
+                    {confirmPassword.length > 0 && (
+                      <span className="pointer-events-none absolute right-3 top-3">
+                        {password === confirmPassword ? (
+                          <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <X className="h-4 w-4 text-rose-500 dark:text-rose-400" />
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {confirmPassword.length > 0 && (
+                    <p
+                      className={`mt-1 text-[11.5px] font-medium ${
+                        password === confirmPassword
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-rose-600 dark:text-rose-400"
+                      }`}
+                    >
+                      {password === confirmPassword
+                        ? "Kata sandi cocok"
+                        : "Kata sandi belum cocok"}
+                    </p>
+                  )}
                 </div>
 
                 <button

@@ -54,9 +54,9 @@ export async function POST(request: Request) {
       );
     }
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       return NextResponse.json(
-        { error: "Kata sandi minimal harus 6 karakter." },
+        { error: "Kata sandi minimal harus 8 karakter." },
         { status: 400 }
       );
     }
