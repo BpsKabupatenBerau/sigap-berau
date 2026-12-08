@@ -19,6 +19,7 @@ import {
   Link2,
   BookOpen,
   FileDown,
+  FileSpreadsheet,
   ExternalLink,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -613,35 +614,51 @@ export function AsesmenClient({
                   {effectiveRole === "OPERATOR_OPD" && userOpd ? (
                     <>
                       <div>{renderResponseBadge(myResponse?.status)}</div>
-                      {item.status !== "AKTIF" && !myResponse ? (
-                        <button
-                          type="button"
-                          disabled
-                          className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-slate-200 px-3.5 text-[12px] font-medium text-slate-500 dark:bg-slate-800"
-                        >
-                          <Lock className="h-3.5 w-3.5" />
-                          <span>Ditutup</span>
-                        </button>
-                      ) : (
-                        <a
-                          href={`/dashboard/asesmen/${encodeURIComponent(
-                            item.id
-                          )}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
-                        >
-                          <span>
-                            {myResponse?.status === "DIKIRIM" ||
-                            myResponse?.status === "DIREVIU"
-                              ? "Lihat Kuesioner"
-                              : myResponse?.status === "DRAF"
-                              ? "Lanjutkan"
-                              : "Isi Kuesioner"}
-                          </span>
-                          <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-                        </a>
-                      )}
+                      <div className="flex items-center gap-1.5">
+                        {myResponse && (
+                          <a
+                            href={`/api/asesmen?export=xlsx&assessmentId=${encodeURIComponent(
+                              item.id
+                            )}`}
+                            download
+                            className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                            title="Ekspor hasil asesmen OPD Anda ke Excel"
+                          >
+                            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Excel</span>
+                          </a>
+                        )}
+
+                        {item.status !== "AKTIF" && !myResponse ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-slate-200 px-3.5 text-[12px] font-medium text-slate-500 dark:bg-slate-800"
+                          >
+                            <Lock className="h-3.5 w-3.5" />
+                            <span>Ditutup</span>
+                          </button>
+                        ) : (
+                          <a
+                            href={`/dashboard/asesmen/${encodeURIComponent(
+                              item.id
+                            )}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+                          >
+                            <span>
+                              {myResponse?.status === "DIKIRIM" ||
+                              myResponse?.status === "DIREVIU"
+                                ? "Lihat Kuesioner"
+                                : myResponse?.status === "DRAF"
+                                ? "Lanjutkan"
+                                : "Isi Kuesioner"}
+                            </span>
+                            <ExternalLink className="h-3.5 w-3.5 opacity-80" />
+                          </a>
+                        )}
+                      </div>
                     </>
                   ) : (
                     <>
@@ -676,6 +693,18 @@ export function AsesmenClient({
                             </span>
                           </button>
                         )}
+
+                        <a
+                          href={`/api/asesmen?export=xlsx&assessmentId=${encodeURIComponent(
+                            item.id
+                          )}`}
+                          download
+                          className="inline-flex h-[32px] items-center gap-1 rounded-[7px] border border-slate-200 bg-white px-2.5 text-[11.5px] font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                          title="Ekspor hasil asesmen ke Excel (.xlsx)"
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                          <span>Excel</span>
+                        </a>
 
                         <button
                           type="button"
@@ -869,7 +898,18 @@ export function AsesmenClient({
               </div>
             </div>
 
-            <div className="flex justify-end border-t border-[#e1e8f0] bg-[#f8fafc] px-6 py-3.5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e1e8f0] bg-[#f8fafc] px-6 py-3.5 dark:border-slate-800 dark:bg-slate-900">
+              <a
+                href={`/api/asesmen?export=xlsx&assessmentId=${encodeURIComponent(
+                  currentManagedAssessment.id
+                )}`}
+                download
+                className="inline-flex h-[38px] items-center gap-2 rounded-[8px] border border-emerald-200 bg-emerald-50/80 px-4 text-[12px] font-semibold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+              >
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Ekspor Excel (.xlsx)</span>
+              </a>
+
               <button
                 type="button"
                 onClick={() => setManagingAssessment(null)}

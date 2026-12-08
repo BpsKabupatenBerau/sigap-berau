@@ -1,6 +1,366 @@
 import { NextResponse } from "next/server";
+import * as XLSX from "xlsx";
 import { getActiveSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import {
+  getReadinessCategory,
+  parseIdentityFromSummary,
+} from "@/lib/asesmen-presets";
+import { formatDateId } from "@/lib/utils";
+
+function formatResponseStatusLabel(status?: string | null): string {
+  switch (status) {
+    case "DIREVIU":
+      return "Sudah Dinilai BPS";
+    case "DIKIRIM":
+      return "Dikirim (Menunggu Skor BPS)";
+    case "DRAF":
+      return "Draf Tersimpan";
+    default:
+      return "Belum Mengisi";
+  }
+}
+
+function sanitizeFileSlug(text: string): string {
+  return (
+    text
+      .replace(/[^a-zA-Z0-9]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .slice(0, 48) || "Asesmen"
+  );
+}
+
+// GET /api/asesmen?export=xlsx&assessmentId=... -> Ekspor Hasil Asesmen ke Excel (.xlsx)
+export async function GET(request: Request) {
+  try {
+    const session = await getActiveSession();
+    if (!session) {
+      return NextResponse.json({ error: "Belum masuk." }, { status: 401 });
+    }
+
+    const { effectiveUser } = session;
+    const { searchParams } = new URL(request.url);
+    const exportType = searchParams.get("export");
+    const assessmentId = searchParams.get("assessmentId")?.trim();
+
+    if (exportType !== "xlsx" || !assessmentId) {
+      return NextResponse.json(
+        { error: "Parameter ekspor tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const isOperator = effectiveUser.role === "OPERATOR_OPD";
+
+    const assessment = await prisma.assessment.findUnique({
+      where: { id: assessmentId },
+      include: {
+        questions: {
+          orderBy: { order: "asc" },
+        },
+        responses: {
+          where:
+            isOperator && effectiveUser.opdId
+              ? { opdId: effectiveUser.opdId }
+              : undefined,
+          include: {
+            opd: true,
+            submittedBy: true,
+            reviewedBy: true,
+            answers: true,
+          },
+        },
+      },
+    });
+
+    if (!assessment) {
+      return NextResponse.json(
+        { error: "Paket asesmen tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    const targetedOpds = await prisma.opd.findMany({
+      where:
+        isOperator && effectiveUser.opdId
+          ? { id: effectiveUser.opdId }
+          : assessment.targetOpdId
+          ? { id: assessment.targetOpdId }
+          : undefined,
+      orderBy: { code: "asc" },
+      select: { id: true, code: true, name: true, shortName: true },
+    });
+
+    const responseByOpdId = new Map(
+      assessment.responses.map((r) => [r.opdId, r])
+    );
+
+    // Hitung skor maksimal instrumen
+    const maxInstrumentScore = assessment.questions.reduce((acc, q) => {
+      if (q.questionType === "NUMBER" || q.questionType === "TEXT") return acc;
+      return acc + (q.questionType === "SCALE_1_5" ? 5 : 3);
+    }, 0);
+
+    // Sheet 1: Rekap_OPD
+    const rekapRows = targetedOpds.map((opd, idx) => {
+      const resp = responseByOpdId.get(opd.id);
+      const parsedId = parseIdentityFromSummary(resp?.summaryNotes);
+      const anyResp = resp as
+        | (typeof resp & { respondentName?: string | null })
+        | undefined;
+      const respName =
+        parsedId.namaResponden ||
+        resp?.submittedBy?.name ||
+        anyResp?.respondentName ||
+        "-";
+
+      const ansMap = new Map(
+        (resp?.answers || []).map((a) => [a.questionId, a])
+      );
+
+      let obtainedScore = 0;
+      let hasAnyScoredAnswer = false;
+      for (const q of assessment.questions) {
+        if (q.questionType === "NUMBER" || q.questionType === "TEXT") continue;
+        const a = ansMap.get(q.id);
+        if (a && a.scaleValue !== null && a.scaleValue !== undefined) {
+          obtainedScore += a.scaleValue;
+          hasAnyScoredAnswer = true;
+        }
+      }
+
+      const hasPct =
+        resp?.readinessPct !== null && resp?.readinessPct !== undefined;
+      const categoryLabel = hasPct
+        ? getReadinessCategory(resp.readinessPct).category
+        : resp
+        ? "Menunggu Skor BPS"
+        : "-";
+
+      return {
+        No: idx + 1,
+        "Kode OPD": opd.code,
+        "Singkatan OPD": opd.shortName,
+        "Nama Lengkap OPD": opd.name,
+        Status: formatResponseStatusLabel(resp?.status),
+        "Nama Responden": respName,
+        Jabatan: parsedId.jabatan || "-",
+        "Unit Kerja": parsedId.unitKerja || "-",
+        "Kontak / Email": parsedId.kontakEmail || "-",
+        "Total Skor Penilai": hasAnyScoredAnswer ? obtainedScore : "-",
+        "Skor Maksimal": maxInstrumentScore > 0 ? maxInstrumentScore : "-",
+        "Nilai Kesiapan (%)": hasPct ? `${resp.readinessPct}%` : "-",
+        "Rata-rata Skor":
+          resp?.readinessScore !== null && resp?.readinessScore !== undefined
+            ? Number(resp.readinessScore.toFixed(2))
+            : "-",
+        "Kategori Kesiapan": categoryLabel,
+        "Tanggal Kirim": resp?.submittedAt
+          ? formatDateId(resp.submittedAt)
+          : "-",
+        "Tanggal Reviu BPS": resp?.reviewedAt
+          ? formatDateId(resp.reviewedAt)
+          : "-",
+        "Penilai BPS": resp?.reviewedBy?.name || "-",
+        "Catatan Umum OPD": parsedId.catatanUmum || "-",
+        "Arahan Pembina BPS": resp?.pembinaFeedback || "-",
+      };
+    });
+
+    // Sheet 2: Detail_Jawaban (hanya OPD yang sudah menyimpan/mengirim jawaban)
+    const detailRows: Array<Record<string, string | number>> = [];
+    for (const opd of targetedOpds) {
+      const resp = responseByOpdId.get(opd.id);
+      if (!resp) continue;
+      const ansMap = new Map(resp.answers.map((a) => [a.questionId, a]));
+
+      for (const q of assessment.questions) {
+        const ans = ansMap.get(q.id);
+        const jawabanOpd =
+          q.questionType === "NUMBER"
+            ? ans?.scaleValue !== null && ans?.scaleValue !== undefined
+              ? ans.scaleValue
+              : "-"
+            : ans?.yesNoValue || (q.questionType === "TEXT" ? ans?.textAnswer || "-" : "-");
+
+        const skorBps =
+          q.questionType === "NUMBER" || q.questionType === "TEXT"
+            ? "-"
+            : ans?.scaleValue !== null && ans?.scaleValue !== undefined
+            ? ans.scaleValue
+            : "-";
+
+        detailRows.push({
+          "Kode OPD": opd.code,
+          "Singkatan OPD": opd.shortName,
+          "Nama Lengkap OPD": opd.name,
+          "No Butir": q.order,
+          "Aspek / Domain": q.domainCode,
+          Referensi: q.indicatorRef || "-",
+          Pertanyaan: q.questionText,
+          "Jawaban OPD": jawabanOpd,
+          "Skor Penilai BPS": skorBps,
+          "Bukti / Penjelasan OPD":
+            q.questionType === "TEXT" ? "-" : ans?.textAnswer || "-",
+        });
+      }
+    }
+
+    // Sheet 3: Matriks_Skor (1 baris per OPD × kolom B1..Bn)
+    const matriksRows = targetedOpds.map((opd, idx) => {
+      const resp = responseByOpdId.get(opd.id);
+      const ansMap = new Map(
+        (resp?.answers || []).map((a) => [a.questionId, a])
+      );
+      const row: Record<string, string | number> = {
+        No: idx + 1,
+        "Kode OPD": opd.code,
+        "Singkatan OPD": opd.shortName,
+        Status: formatResponseStatusLabel(resp?.status),
+      };
+
+      let totalScore = 0;
+      let hasAnyScore = false;
+      for (const q of assessment.questions) {
+        const colKey = `B${q.order}`;
+        const ans = ansMap.get(q.id);
+        if (q.questionType === "NUMBER") {
+          row[colKey] =
+            ans?.scaleValue !== null && ans?.scaleValue !== undefined
+              ? ans.scaleValue
+              : "-";
+        } else if (q.questionType === "TEXT") {
+          row[colKey] = ans?.textAnswer || "-";
+        } else if (
+          ans &&
+          ans.scaleValue !== null &&
+          ans.scaleValue !== undefined
+        ) {
+          row[colKey] = ans.scaleValue;
+          totalScore += ans.scaleValue;
+          hasAnyScore = true;
+        } else {
+          row[colKey] = ans?.yesNoValue || "-";
+        }
+      }
+
+      const hasPct =
+        resp?.readinessPct !== null && resp?.readinessPct !== undefined;
+      row["Total Skor"] = hasAnyScore ? totalScore : "-";
+      row["Nilai (%)"] = hasPct ? `${resp.readinessPct}%` : "-";
+      row["Kategori"] = hasPct
+        ? getReadinessCategory(resp.readinessPct).category
+        : "-";
+
+      return row;
+    });
+
+    // Sheet 4: Daftar_Pertanyaan (Legenda B1..Bn)
+    const questionRows = assessment.questions.map((q) => ({
+      Kode: `B${q.order}`,
+      "No Butir": q.order,
+      "Aspek / Domain": q.domainCode,
+      Referensi: q.indicatorRef || "-",
+      Pertanyaan: q.questionText,
+      "Tipe Butir": q.questionType,
+    }));
+
+    const wb = XLSX.utils.book_new();
+
+    const wsRekap = XLSX.utils.json_to_sheet(rekapRows);
+    wsRekap["!cols"] = [
+      { wch: 5 },
+      { wch: 15 },
+      { wch: 24 },
+      { wch: 46 },
+      { wch: 26 },
+      { wch: 26 },
+      { wch: 26 },
+      { wch: 24 },
+      { wch: 28 },
+      { wch: 18 },
+      { wch: 14 },
+      { wch: 18 },
+      { wch: 15 },
+      { wch: 22 },
+      { wch: 15 },
+      { wch: 16 },
+      { wch: 26 },
+      { wch: 36 },
+      { wch: 40 },
+    ];
+    XLSX.utils.book_append_sheet(wb, wsRekap, "Rekap_OPD");
+
+    const wsDetail = XLSX.utils.json_to_sheet(
+      detailRows.length > 0
+        ? detailRows
+        : [
+            {
+              "Kode OPD": "-",
+              "Singkatan OPD": "-",
+              "Nama Lengkap OPD": "Belum ada OPD yang mengisi kuesioner ini",
+            },
+          ]
+    );
+    wsDetail["!cols"] = [
+      { wch: 15 },
+      { wch: 22 },
+      { wch: 42 },
+      { wch: 9 },
+      { wch: 34 },
+      { wch: 16 },
+      { wch: 52 },
+      { wch: 28 },
+      { wch: 16 },
+      { wch: 42 },
+    ];
+    XLSX.utils.book_append_sheet(wb, wsDetail, "Detail_Jawaban");
+
+    const wsMatriks = XLSX.utils.json_to_sheet(matriksRows);
+    wsMatriks["!cols"] = [
+      { wch: 5 },
+      { wch: 15 },
+      { wch: 24 },
+      { wch: 24 },
+      ...assessment.questions.map(() => ({ wch: 10 })),
+      { wch: 12 },
+      { wch: 12 },
+      { wch: 20 },
+    ];
+    XLSX.utils.book_append_sheet(wb, wsMatriks, "Matriks_Skor");
+
+    const wsQuestions = XLSX.utils.json_to_sheet(questionRows);
+    wsQuestions["!cols"] = [
+      { wch: 8 },
+      { wch: 10 },
+      { wch: 38 },
+      { wch: 18 },
+      { wch: 64 },
+      { wch: 16 },
+    ];
+    XLSX.utils.book_append_sheet(wb, wsQuestions, "Daftar_Pertanyaan");
+
+    const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+    const fileName = `Hasil_Asesmen_${sanitizeFileSlug(assessment.title)}_${
+      assessment.periodYear
+    }.xlsx`;
+
+    return new NextResponse(buffer, {
+      status: 200,
+      headers: {
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${fileName}"`,
+      },
+    });
+  } catch (err) {
+    console.error("Export Asesmen Excel Error:", err);
+    return NextResponse.json(
+      { error: "Gagal mengekspor hasil asesmen ke Excel." },
+      { status: 500 }
+    );
+  }
+}
 
 interface IncomingQuestion {
   domainCode?: string;
