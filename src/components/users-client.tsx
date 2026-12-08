@@ -19,6 +19,9 @@ import {
   Plus,
   Check,
   Clock,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { UserRole, getRoleLabel } from "@/lib/roles";
@@ -93,6 +96,10 @@ export function UsersClient({
   const [search, setSearch] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState("ALL");
   const [opdSearch, setOpdSearch] = React.useState("");
+  const [opdSortKey, setOpdSortKey] = React.useState<
+    "code" | "name" | "shortName" | "activity" | "users"
+  >("code");
+  const [opdSortDir, setOpdSortDir] = React.useState<"asc" | "desc">("asc");
   const [showCreateModal, setShowCreateModal] = React.useState(false);
 
   // OPD create/edit modal state
@@ -509,16 +516,79 @@ export function UsersClient({
     }
   }
 
-  const filteredOpds = opds.filter((o) => {
-    const q = opdSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      o.name.toLowerCase().includes(q) ||
-      o.shortName.toLowerCase().includes(q) ||
-      o.code.toLowerCase().includes(q) ||
-      o.category.toLowerCase().includes(q)
+  function handleOpdSort(
+    key: "code" | "name" | "shortName" | "activity" | "users"
+  ) {
+    if (opdSortKey === key) {
+      setOpdSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+    } else {
+      setOpdSortKey(key);
+      setOpdSortDir(key === "users" ? "desc" : "asc");
+    }
+  }
+
+  function renderOpdSortIcon(
+    key: "code" | "name" | "shortName" | "activity" | "users"
+  ) {
+    if (opdSortKey !== key) {
+      return <ArrowUpDown className="h-3.5 w-3.5 opacity-45" />;
+    }
+    return opdSortDir === "asc" ? (
+      <ArrowUp className="h-3.5 w-3.5 text-[#1557b0] dark:text-blue-400" />
+    ) : (
+      <ArrowDown className="h-3.5 w-3.5 text-[#1557b0] dark:text-blue-400" />
     );
-  });
+  }
+
+  const filteredOpds = React.useMemo(() => {
+    const q = opdSearch.trim().toLowerCase();
+    const list = opds.filter((o) => {
+      if (!q) return true;
+      return (
+        o.name.toLowerCase().includes(q) ||
+        o.shortName.toLowerCase().includes(q) ||
+        o.code.toLowerCase().includes(q) ||
+        o.category.toLowerCase().includes(q)
+      );
+    });
+
+    const dir = opdSortDir === "asc" ? 1 : -1;
+    return [...list].sort((a, b) => {
+      if (opdSortKey === "users") {
+        const diff = a._count.users - b._count.users;
+        if (diff !== 0) return diff * dir;
+        return a.name.localeCompare(b.name, "id", { sensitivity: "base" });
+      }
+      const valA =
+        opdSortKey === "code"
+          ? a.code
+          : opdSortKey === "name"
+          ? a.name
+          : opdSortKey === "shortName"
+          ? a.shortName
+          : a.activity1Name || a.activity2Name || "";
+      const valB =
+        opdSortKey === "code"
+          ? b.code
+          : opdSortKey === "name"
+          ? b.name
+          : opdSortKey === "shortName"
+          ? b.shortName
+          : b.activity1Name || b.activity2Name || "";
+
+      if (opdSortKey === "activity") {
+        if (!valA && valB) return 1;
+        if (valA && !valB) return -1;
+      }
+
+      return (
+        valA.localeCompare(valB, "id", {
+          numeric: true,
+          sensitivity: "base",
+        }) * dir
+      );
+    });
+  }, [opds, opdSearch, opdSortKey, opdSortDir]);
 
   function openCreateOpdModal() {
     setEditingOpdId(null);
@@ -982,13 +1052,101 @@ export function UsersClient({
             <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="border-b border-slate-100 bg-slate-50/70 text-[11.5px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
-                  <th className="px-5 py-3">Kode</th>
-                  <th className="px-4 py-3">Nama OPD</th>
-                  <th className="px-4 py-3">Singkatan</th>
-                  <th className="hidden px-4 py-3 lg:table-cell">
-                    Lokus Kegiatan
+                  <th
+                    className="px-5 py-3"
+                    aria-sort={
+                      opdSortKey === "code"
+                        ? opdSortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleOpdSort("code")}
+                      className="inline-flex items-center gap-1 transition hover:text-[#142b45] dark:hover:text-white"
+                    >
+                      <span>Kode</span>
+                      {renderOpdSortIcon("code")}
+                    </button>
                   </th>
-                  <th className="px-4 py-3 text-center">Akun</th>
+                  <th
+                    className="px-4 py-3"
+                    aria-sort={
+                      opdSortKey === "name"
+                        ? opdSortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleOpdSort("name")}
+                      className="inline-flex items-center gap-1 transition hover:text-[#142b45] dark:hover:text-white"
+                    >
+                      <span>Nama OPD</span>
+                      {renderOpdSortIcon("name")}
+                    </button>
+                  </th>
+                  <th
+                    className="px-4 py-3"
+                    aria-sort={
+                      opdSortKey === "shortName"
+                        ? opdSortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleOpdSort("shortName")}
+                      className="inline-flex items-center gap-1 transition hover:text-[#142b45] dark:hover:text-white"
+                    >
+                      <span>Singkatan</span>
+                      {renderOpdSortIcon("shortName")}
+                    </button>
+                  </th>
+                  <th
+                    className="hidden px-4 py-3 lg:table-cell"
+                    aria-sort={
+                      opdSortKey === "activity"
+                        ? opdSortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleOpdSort("activity")}
+                      className="inline-flex items-center gap-1 transition hover:text-[#142b45] dark:hover:text-white"
+                    >
+                      <span>Lokus Kegiatan</span>
+                      {renderOpdSortIcon("activity")}
+                    </button>
+                  </th>
+                  <th
+                    className="px-4 py-3 text-center"
+                    aria-sort={
+                      opdSortKey === "users"
+                        ? opdSortDir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : "none"
+                    }
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleOpdSort("users")}
+                      className="inline-flex items-center justify-center gap-1 transition hover:text-[#142b45] dark:hover:text-white"
+                    >
+                      <span>Akun</span>
+                      {renderOpdSortIcon("users")}
+                    </button>
+                  </th>
                   <th className="px-5 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
