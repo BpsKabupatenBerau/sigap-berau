@@ -1019,6 +1019,11 @@ export function UsersClient({
                             {u.name}
                           </p>
                           <p className="text-[12px] text-slate-500">{u.email}</p>
+                          {u.jabatan && (
+                            <p className="text-[11.5px] text-slate-400">
+                              {u.jabatan}
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-3.5">
                           <p className="font-medium text-[#142b45] dark:text-slate-200">

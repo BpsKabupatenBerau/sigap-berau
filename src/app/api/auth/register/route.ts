@@ -37,15 +37,19 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const name = String(body.name || "").trim();
+    const jabatan = String(body.jabatan || "").trim();
     const email = String(body.email || "")
       .trim()
       .toLowerCase();
     const password = String(body.password || "");
     const opdName = String(body.opdName || "").trim();
 
-    if (!name || !email || !password || !opdName) {
+    if (!name || !jabatan || !email || !password || !opdName) {
       return NextResponse.json(
-        { error: "Nama, email, kata sandi, dan nama OPD wajib diisi." },
+        {
+          error:
+            "Nama, jabatan, email, kata sandi, dan nama OPD wajib diisi.",
+        },
         { status: 400 }
       );
     }
@@ -81,6 +85,7 @@ export async function POST(request: Request) {
       const created = await prisma.user.create({
         data: {
           name,
+          jabatan,
           email,
           passwordHash: hashPassword(password),
           role: "OPERATOR_OPD",
@@ -111,6 +116,7 @@ export async function POST(request: Request) {
     const created = await prisma.user.create({
       data: {
         name,
+        jabatan,
         email,
         passwordHash: hashPassword(password),
         role: "OPERATOR_OPD",

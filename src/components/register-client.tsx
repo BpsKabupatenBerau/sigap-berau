@@ -22,6 +22,7 @@ export function RegisterClient({
   existingOpds: Array<{ id: string; name: string; shortName: string }>;
 }) {
   const [name, setName] = React.useState("");
+  const [jabatan, setJabatan] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [opdName, setOpdName] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -69,6 +70,7 @@ export function RegisterClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
+          jabatan,
           email,
           opdName,
           password,
@@ -219,6 +221,24 @@ export function RegisterClient({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Nama lengkap dan gelar"
+                    className="mt-1 h-[42px] w-full rounded-[8px] border border-slate-200 bg-white px-3.5 text-[13.5px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="reg-jabatan"
+                    className="block text-[13px] font-medium text-[#142b45] dark:text-slate-200"
+                  >
+                    Jabatan
+                  </label>
+                  <input
+                    id="reg-jabatan"
+                    type="text"
+                    required
+                    value={jabatan}
+                    onChange={(e) => setJabatan(e.target.value)}
+                    placeholder="Contoh: Pengelola Data Statistik / Pranata Komputer"
                     className="mt-1 h-[42px] w-full rounded-[8px] border border-slate-200 bg-white px-3.5 text-[13.5px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
                   />
                 </div>
