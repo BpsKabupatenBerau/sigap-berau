@@ -293,11 +293,8 @@ export function EpssWorkspaceClient({
 
   // Inline Kegiatan Lokus EPSS edit state (Operator OPD, Walidata, Pembina, Superadmin)
   const [editingLocus, setEditingLocus] = React.useState(false);
-  const [locusActivity1, setLocusActivity1] = React.useState(
+  const [locusActivity, setLocusActivity] = React.useState(
     selectedOpd.activity1Name || ""
-  );
-  const [locusActivity2, setLocusActivity2] = React.useState(
-    selectedOpd.activity2Name || ""
   );
   const [savingLocus, setSavingLocus] = React.useState(false);
   const [locusFeedback, setLocusFeedback] = React.useState<{
@@ -306,11 +303,10 @@ export function EpssWorkspaceClient({
   } | null>(null);
 
   React.useEffect(() => {
-    setLocusActivity1(selectedOpd.activity1Name || "");
-    setLocusActivity2(selectedOpd.activity2Name || "");
+    setLocusActivity(selectedOpd.activity1Name || "");
     setEditingLocus(false);
     setLocusFeedback(null);
-  }, [selectedOpd.id, selectedOpd.activity1Name, selectedOpd.activity2Name]);
+  }, [selectedOpd.id, selectedOpd.activity1Name]);
 
   // Indicator Example File modal state (Pembina Sektoral & Superadmin)
   const [exampleModalIndicator, setExampleModalIndicator] =
@@ -349,10 +345,10 @@ export function EpssWorkspaceClient({
 
   async function handleSaveLocus(e: React.FormEvent) {
     e.preventDefault();
-    if (!locusActivity1.trim() && !locusActivity2.trim()) {
+    if (!locusActivity.trim()) {
       setLocusFeedback({
         type: "error",
-        text: "Isi minimal Nama Kegiatan Lokus 1 yang dinilai EPSS.",
+        text: "Nama kegiatan lokus EPSS wajib diisi.",
       });
       return;
     }
@@ -366,8 +362,7 @@ export function EpssWorkspaceClient({
         body: JSON.stringify({
           action: "UPDATE_LOCUS",
           opdId: selectedOpd.id,
-          activity1Name: locusActivity1.trim(),
-          activity2Name: locusActivity2.trim(),
+          activity1Name: locusActivity.trim(),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -925,35 +920,20 @@ export function EpssWorkspaceClient({
         </div>
       )}
 
-      {/* Kartu Ringkas Kegiatan Lokus Penilaian EPSS (Dapat Diisi/Diubah Langsung oleh OPD) */}
+      {/* Kartu Ringkas Kegiatan Lokus Penilaian EPSS (1 Nama Kegiatan per OPD) */}
       <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900">
         {!editingLocus ? (
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#10345b] dark:text-blue-300">
                 <Target className="h-3.5 w-3.5 text-[#087f80]" />
                 <span>Kegiatan Lokus yang Dinilai EPSS</span>
               </div>
 
-              {selectedOpd.activity1Name || selectedOpd.activity2Name ? (
-                <div className="grid grid-cols-1 gap-1.5 text-[12.5px] sm:grid-cols-2">
-                  <div className="rounded-[7px] border border-slate-100 bg-slate-50/80 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-800/50">
-                    <span className="text-[11px] font-medium text-slate-400">
-                      Kegiatan Lokus 1
-                    </span>
-                    <p className="font-medium text-[#142b45] dark:text-slate-100">
-                      {selectedOpd.activity1Name || "-"}
-                    </p>
-                  </div>
-                  <div className="rounded-[7px] border border-slate-100 bg-slate-50/80 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-800/50">
-                    <span className="text-[11px] font-medium text-slate-400">
-                      Kegiatan Lokus 2
-                    </span>
-                    <p className="font-medium text-[#142b45] dark:text-slate-100">
-                      {selectedOpd.activity2Name || "-"}
-                    </p>
-                  </div>
-                </div>
+              {selectedOpd.activity1Name ? (
+                <p className="text-[13.5px] font-semibold text-[#142b45] dark:text-slate-100">
+                  {selectedOpd.activity1Name}
+                </p>
               ) : (
                 <p className="text-[12.5px] text-slate-500 dark:text-slate-400">
                   Belum ada nama kegiatan lokus EPSS yang dimasukkan untuk{" "}
@@ -981,28 +961,27 @@ export function EpssWorkspaceClient({
               <button
                 type="button"
                 onClick={() => {
-                  setLocusActivity1(selectedOpd.activity1Name || "");
-                  setLocusActivity2(selectedOpd.activity2Name || "");
+                  setLocusActivity(selectedOpd.activity1Name || "");
                   setLocusFeedback(null);
                   setEditingLocus(true);
                 }}
                 className={`inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-semibold transition ${
-                  selectedOpd.activity1Name || selectedOpd.activity2Name
+                  selectedOpd.activity1Name
                     ? "border border-slate-200 bg-white text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     : "bg-[#087f80] text-white hover:bg-[#066667]"
                 }`}
               >
                 <Pencil className="h-3.5 w-3.5" />
                 <span>
-                  {selectedOpd.activity1Name || selectedOpd.activity2Name
-                    ? "Ubah Lokus"
+                  {selectedOpd.activity1Name
+                    ? "Ubah Kegiatan"
                     : "Isi Kegiatan Lokus"}
                 </span>
               </button>
             )}
           </div>
         ) : (
-          <form onSubmit={handleSaveLocus} className="space-y-3">
+          <form onSubmit={handleSaveLocus} className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#10345b] dark:text-blue-300">
                 <Target className="h-3.5 w-3.5 text-[#087f80]" />
@@ -1029,63 +1008,45 @@ export function EpssWorkspaceClient({
               </p>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+              <div className="min-w-0 flex-1">
                 <label
-                  htmlFor="epss-locus-1"
+                  htmlFor="epss-locus-activity"
                   className="block text-[12px] font-medium text-slate-600 dark:text-slate-300"
                 >
-                  Nama Kegiatan Lokus 1
+                  Nama Kegiatan Lokus
                 </label>
                 <input
-                  id="epss-locus-1"
+                  id="epss-locus-activity"
                   type="text"
                   required
-                  value={locusActivity1}
-                  onChange={(e) => setLocusActivity1(e.target.value)}
+                  value={locusActivity}
+                  onChange={(e) => setLocusActivity(e.target.value)}
                   placeholder="Contoh: Kompilasi Data Profil Kesehatan Kab. Berau"
                   className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 bg-white px-3 text-[13px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="epss-locus-2"
-                  className="block text-[12px] font-medium text-slate-600 dark:text-slate-300"
+              <div className="flex shrink-0 items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={savingLocus}
+                  onClick={() => {
+                    setEditingLocus(false);
+                    setLocusFeedback(null);
+                  }}
+                  className="h-[38px] rounded-[8px] px-3.5 text-[12px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
-                  Nama Kegiatan Lokus 2{" "}
-                  <span className="font-normal text-slate-400">(opsional)</span>
-                </label>
-                <input
-                  id="epss-locus-2"
-                  type="text"
-                  value={locusActivity2}
-                  onChange={(e) => setLocusActivity2(e.target.value)}
-                  placeholder="Contoh: Survei Kepuasan Layanan Publik"
-                  className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 bg-white px-3 text-[13px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingLocus}
+                  className="h-[38px] rounded-[8px] bg-[#10345b] px-4 text-[12px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50 dark:bg-[#1557b0]"
+                >
+                  {savingLocus ? "Menyimpan..." : "Simpan"}
+                </button>
               </div>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={savingLocus}
-                onClick={() => {
-                  setEditingLocus(false);
-                  setLocusFeedback(null);
-                }}
-                className="h-[34px] rounded-[8px] px-3.5 text-[12px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={savingLocus}
-                className="h-[34px] rounded-[8px] bg-[#10345b] px-4 text-[12px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50 dark:bg-[#1557b0]"
-              >
-                {savingLocus ? "Menyimpan..." : "Simpan Lokus"}
-              </button>
             </div>
           </form>
         )}

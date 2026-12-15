@@ -416,11 +416,10 @@ export async function PATCH(request: Request) {
       }
 
       const activity1Name = String(body.activity1Name || "").trim() || null;
-      const activity2Name = String(body.activity2Name || "").trim() || null;
 
-      if (!activity1Name && !activity2Name) {
+      if (!activity1Name) {
         return NextResponse.json(
-          { error: "Isi minimal Nama Kegiatan Lokus 1 yang dinilai EPSS." },
+          { error: "Nama kegiatan lokus EPSS wajib diisi." },
           { status: 400 }
         );
       }
@@ -429,13 +428,11 @@ export async function PATCH(request: Request) {
         where: { id: targetOpdId },
         data: {
           activity1Name,
-          activity2Name,
         },
         select: {
           id: true,
           shortName: true,
           activity1Name: true,
-          activity2Name: true,
         },
       });
 
