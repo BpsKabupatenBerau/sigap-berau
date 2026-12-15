@@ -17,11 +17,13 @@ function buildStepsForRole(role: UserRole): TourStep[] {
   const epssDesc =
     role === "OPERATOR_OPD"
       ? "Unggah bukti dukung 38 indikator dan klaim level mandiri 1–5."
+      : role === "WALIDATA"
+      ? "Pilih OPD mana saja untuk melengkapi bukti dukung lintas instansi."
       : "Tinjau bukti dukung OPD dan tetapkan skor kematangan 1–5.";
 
   const asesmenDesc =
-    role === "OPERATOR_OPD"
-      ? "Isi kuesioner kesiapan statistik OPD langsung pada tab khusus."
+    role === "OPERATOR_OPD" || role === "WALIDATA"
+      ? "Isi atau pantau kuesioner kesiapan statistik OPD pada tab khusus."
       : "Kelola kuesioner asesmen dan atur akses publik tanpa login.";
 
   const steps: TourStep[] = [

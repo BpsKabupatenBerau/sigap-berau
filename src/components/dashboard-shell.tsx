@@ -393,7 +393,10 @@ export function DashboardShell({
               <Menu className="h-5 w-5" />
             </button>
             <span className="truncate text-[13.5px] font-semibold text-[#142b45] dark:text-white">
-              {effectiveUser.opdName || "BPS Kabupaten Berau"}
+              {effectiveUser.opdName ||
+                (effectiveUser.role === "WALIDATA"
+                  ? "Walidata Daerah · Kabupaten Berau"
+                  : "BPS Kabupaten Berau")}
             </span>
             <Badge
               variant={
@@ -401,7 +404,9 @@ export function DashboardShell({
                   ? "default"
                   : effectiveUser.role === "PEMBINA_SEKTORAL"
                     ? "teal"
-                    : "secondary"
+                    : effectiveUser.role === "WALIDATA"
+                      ? "warning"
+                      : "secondary"
               }
               className="hidden sm:inline-flex"
             >
@@ -435,9 +440,16 @@ export function DashboardShell({
                       label:
                         cand.role === "PEMBINA_SEKTORAL"
                           ? `Pembina · ${cand.name}`
+                          : cand.role === "WALIDATA"
+                          ? `Walidata · ${cand.name}`
                           : `${cand.opdShortName || "OPD"} · ${cand.name}`,
                       description: cand.email,
-                      keywords: [cand.name, cand.email, cand.opdShortName || ""],
+                      keywords: [
+                        cand.name,
+                        cand.email,
+                        cand.opdShortName || "",
+                        cand.role,
+                      ],
                     })),
                   ]}
                 />

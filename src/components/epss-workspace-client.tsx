@@ -26,6 +26,8 @@ import {
   CheckCircle2,
   AlertCircle,
   HelpCircle,
+  Plus,
+  BookOpen,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -50,6 +52,22 @@ export interface SerializedDocument {
   targetLevel: number;
   pageNumber: string | null;
   description: string | null;
+  uploadedByName?: string | null;
+  uploadedByRole?: string | null;
+  createdAt: string;
+}
+
+export interface SerializedDomainExample {
+  id: string;
+  domainId: string;
+  title: string;
+  fileName: string;
+  originalName: string;
+  filePath: string;
+  mimeType: string;
+  fileSize: number;
+  description: string | null;
+  uploadedByName: string;
   createdAt: string;
 }
 
@@ -104,6 +122,7 @@ export interface SerializedDomain {
   name: string;
   weight: number;
   description: string | null;
+  examples: SerializedDomainExample[];
   aspects: SerializedAspect[];
 }
 
@@ -270,6 +289,21 @@ export function EpssWorkspaceClient({
     null
   );
 
+  // Domain Example File modal state (Pembina Sektoral & Superadmin)
+  const [exampleModalDomain, setExampleModalDomain] =
+    React.useState<SerializedDomain | null>(null);
+  const [exampleTitle, setExampleTitle] = React.useState("");
+  const [exampleDesc, setExampleDesc] = React.useState("");
+  const [exampleFile, setExampleFile] = React.useState<File | null>(null);
+  const [uploadingExample, setUploadingExample] = React.useState(false);
+  const [deletingExampleId, setDeletingExampleId] = React.useState<
+    string | null
+  >(null);
+  const [exampleFeedback, setExampleFeedback] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
   const firstIndicator = React.useMemo(
     () => domains[0]?.aspects[0]?.indicators[0] ?? null,
     [domains]
@@ -277,10 +311,16 @@ export function EpssWorkspaceClient({
 
   const canUpload =
     effectiveRole === "SUPERADMIN" ||
+    effectiveRole === "WALIDATA" ||
     (effectiveRole === "OPERATOR_OPD" && userOpdId === selectedOpd.id);
 
   const canReview =
     effectiveRole === "PEMBINA_SEKTORAL" || effectiveRole === "SUPERADMIN";
+
+  const canSelectOpd =
+    effectiveRole === "SUPERADMIN" ||
+    effectiveRole === "PEMBINA_SEKTORAL" ||
+    effectiveRole === "WALIDATA";
 
   const handlePrepareEpssTourTable = React.useCallback(() => {
     setSelectedDomainFilter("ALL");
@@ -513,6 +553,104 @@ export function EpssWorkspaceClient({
     }
   }
 
+  function openDomainExampleModal(dom: SerializedDomain) {
+    setExampleModalDomain(dom);
+    setExampleTitle("");
+    setExampleDesc("");
+    setExampleFile(null);
+    setExampleFeedback(null);
+  }
+
+  async function handleUploadDomainExample(e: React.FormEvent) {
+    e.preventDefault();
+    if (!exampleModalDomain) return;
+
+    if (!exampleFile) {
+      setExampleFeedback({
+        type: "error",
+        text: "Pilih berkas contoh (.pdf, .docx, .xlsx, .pptx, .zip) terlebih dahulu.",
+      });
+      return;
+    }
+
+    if (exampleFile.size > 10 * 1024 * 1024) {
+      setExampleFeedback({
+        type: "error",
+        text: `Ukuran berkas (${formatBytes(
+          exampleFile.size
+        )}) melebihi batas maksimum 10 MB.`,
+      });
+      return;
+    }
+
+    setUploadingExample(true);
+    setExampleFeedback(null);
+    try {
+      const formData = new FormData();
+      formData.append("domainId", exampleModalDomain.id);
+      formData.append("title", exampleTitle);
+      formData.append("description", exampleDesc);
+      formData.append("file", exampleFile);
+
+      const res = await fetch("/api/epss/examples", {
+        method: "POST",
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setExampleFeedback({
+          type: "error",
+          text: data.error || "Gagal mengunggah contoh file domain.",
+        });
+        return;
+      }
+
+      setExampleFeedback({
+        type: "success",
+        text:
+          data.message || "Contoh file domain berhasil ditambahkan untuk semua OPD.",
+      });
+      setExampleFile(null);
+      router.refresh();
+      setTimeout(() => {
+        setExampleModalDomain(null);
+        setExampleFeedback(null);
+      }, 850);
+    } catch {
+      setExampleFeedback({
+        type: "error",
+        text: "Terjadi gangguan jaringan saat mengunggah berkas contoh.",
+      });
+    } finally {
+      setUploadingExample(false);
+    }
+  }
+
+  async function handleDeleteDomainExample(ex: SerializedDomainExample) {
+    if (
+      !window.confirm(
+        `Hapus contoh file "${ex.title}" dari domain ini? Perubahan berlaku untuk semua OPD.`
+      )
+    ) {
+      return;
+    }
+    setDeletingExampleId(ex.id);
+    try {
+      const res = await fetch(
+        `/api/epss/examples?id=${encodeURIComponent(ex.id)}`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        router.refresh();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        window.alert(data.error || "Gagal menghapus contoh file.");
+      }
+    } finally {
+      setDeletingExampleId(null);
+    }
+  }
+
   function handleExportCsv() {
     const rows: string[] = [
       "Kode Domain,Nama Domain,Kode Aspek,Nama Aspek,Kode Indikator,Nama Indikator,Bobot IPS (%),Status,Skor Mandiri OPD,Skor Kematangan BPS,Jumlah Bukti,Catatan Pembina",
@@ -678,47 +816,43 @@ export function EpssWorkspaceClient({
         </div>
       )}
 
-      {/* Satu-satunya Pemilih OPD untuk Pembina/Superadmin (ringkas, tanpa duplikasi dropdown) */}
-      {canReview && (
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-          {allOpdSummaries.map((opd) => {
-            const isSelected = opd.id === selectedOpd.id;
-            return (
-              <button
-                key={opd.id}
-                type="button"
-                onClick={() => handleOpdChange(opd.id)}
-                className={`rounded-[10px] border px-3.5 py-2.5 text-left transition ${
-                  isSelected
-                    ? "border-[#10345b] bg-[#10345b] text-white dark:border-blue-500 dark:bg-blue-600"
-                    : "border-slate-200/90 bg-white text-[#142b45] hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[13px] font-semibold">
-                    {opd.shortName}
-                  </span>
-                  <span
-                    className={`shrink-0 text-[12px] font-semibold ${
-                      isSelected ? "text-[#90dfd7]" : "text-[#087f80] dark:text-teal-400"
-                    }`}
-                  >
-                    IPS {opd.estimatedIps}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex items-center justify-between text-[11.5px]">
-                  <span className={isSelected ? "text-[#bfd3e8]" : "text-slate-500 dark:text-slate-400"}>
-                    {opd.filledCount}/38 ({opd.completionPct}%) · {opd.verifiedCount} selesai
-                  </span>
-                  {opd.waitingCount > 0 && (
-                    <span className={isSelected ? "text-amber-300 font-medium" : "text-amber-600 dark:text-amber-400 font-medium"}>
-                      {opd.waitingCount} antre
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
+      {/* Pemilih OPD Ringkas (Searchable Select untuk Pembina, Superadmin & Walidata) */}
+      {canSelectOpd && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <div className="w-full sm:w-[360px]">
+              <SearchableSelect
+                ariaLabel="Pilih OPD sasaran EPSS"
+                value={selectedOpd.id}
+                onChange={handleOpdChange}
+                leadingIcon={<Building2 className="h-4 w-4 text-[#1557b0]" />}
+                placeholder="Pilih atau cari OPD..."
+                searchPlaceholder="Cari nama, singkatan, atau kode OPD..."
+                triggerClassName="h-[38px] px-3 text-[13px] font-semibold"
+                popoverMinWidth={360}
+                options={allOpdSummaries.map((opd) => ({
+                  value: opd.id,
+                  label: `${opd.shortName} · IPS ${opd.estimatedIps}`,
+                  description: `${opd.name} (${opd.filledCount}/38 terisi · ${
+                    opd.verifiedCount
+                  } selesai${
+                    opd.waitingCount > 0 ? ` · ${opd.waitingCount} antre` : ""
+                  })`,
+                  keywords: [opd.name, opd.shortName, opd.code],
+                }))}
+              />
+            </div>
+
+            {effectiveRole === "WALIDATA" && (
+              <span className="inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11.5px] font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                Mode Walidata · Dapat melengkapi bukti dukung untuk OPD terpilih
+              </span>
+            )}
+          </div>
+
+          <span className="text-[12px] text-slate-400">
+            {allOpdSummaries.length} OPD terdaftar
+          </span>
         </div>
       )}
 
@@ -1066,6 +1200,131 @@ export function EpssWorkspaceClient({
                         </td>
                       </tr>
 
+                      {/* BARIS CONTOH FILE DOMAIN (Seragam untuk semua OPD; Pembina dapat unggah/hapus) */}
+                      {(dom.examples.length > 0 || canReview) && (
+                        <tr className="bg-slate-50/90 dark:bg-slate-900/70">
+                          <td
+                            colSpan={7}
+                            className="border-b border-[#e1e8f0] px-4 py-2 dark:border-slate-800"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[#10345b] dark:text-blue-300">
+                                  <BookOpen className="h-3.5 w-3.5 text-[#087f80]" />
+                                  <span>Contoh File Domain {dom.code}:</span>
+                                </span>
+
+                                {dom.examples.length > 0 ? (
+                                  dom.examples.map((ex) => {
+                                    const isPdf =
+                                      ex.mimeType === "application/pdf" ||
+                                      ex.originalName
+                                        .toLowerCase()
+                                        .endsWith(".pdf");
+                                    return (
+                                      <div
+                                        key={ex.id}
+                                        className="inline-flex items-center gap-1.5 rounded-[7px] border border-teal-200/80 bg-white px-2.5 py-1 text-[11.5px] dark:border-teal-900/60 dark:bg-slate-800"
+                                        title={
+                                          ex.description ||
+                                          `${ex.originalName} (${formatBytes(
+                                            ex.fileSize
+                                          )})`
+                                        }
+                                      >
+                                        {isPdf ? (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setPreviewDoc({
+                                                id: ex.id,
+                                                originalName: ex.originalName,
+                                                filePath: ex.filePath,
+                                                mimeType: ex.mimeType,
+                                                fileSize: ex.fileSize,
+                                                targetLevel: 0,
+                                                pageNumber: null,
+                                                description: ex.description,
+                                                indicatorCode: `Domain ${dom.code}`,
+                                                indicatorName: `${ex.title} — Contoh File Domain`,
+                                                opdName:
+                                                  "Berlaku untuk Seluruh OPD",
+                                              })
+                                            }
+                                            className="inline-flex items-center gap-1 font-medium text-[#087f80] hover:underline dark:text-teal-300"
+                                          >
+                                            <Eye className="h-3 w-3 shrink-0" />
+                                            <span className="max-w-[220px] truncate">
+                                              {ex.title}
+                                            </span>
+                                          </button>
+                                        ) : (
+                                          <a
+                                            href={ex.filePath}
+                                            download={ex.originalName}
+                                            className="inline-flex items-center gap-1 font-medium text-[#087f80] hover:underline dark:text-teal-300"
+                                          >
+                                            <FileText className="h-3 w-3 shrink-0" />
+                                            <span className="max-w-[220px] truncate">
+                                              {ex.title}
+                                            </span>
+                                          </a>
+                                        )}
+
+                                        <span className="text-[10.5px] text-slate-400">
+                                          ({formatBytes(ex.fileSize)})
+                                        </span>
+
+                                        <a
+                                          href={ex.filePath}
+                                          download={ex.originalName}
+                                          className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                          title={`Unduh ${ex.originalName}`}
+                                        >
+                                          <Download className="h-3 w-3" />
+                                        </a>
+
+                                        {canReview && (
+                                          <button
+                                            type="button"
+                                            disabled={
+                                              deletingExampleId === ex.id
+                                            }
+                                            onClick={() =>
+                                              handleDeleteDomainExample(ex)
+                                            }
+                                            className="text-rose-400 hover:text-rose-600 disabled:opacity-40"
+                                            title="Hapus contoh file"
+                                          >
+                                            <Trash2 className="h-3 w-3" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    );
+                                  })
+                                ) : (
+                                  <span className="text-[11.5px] text-slate-400">
+                                    Belum ada contoh file (akan tampil sama untuk
+                                    semua OPD)
+                                  </span>
+                                )}
+                              </div>
+
+                              {canReview && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDomainExampleModal(dom)}
+                                  className="inline-flex h-[28px] shrink-0 items-center gap-1 rounded-[7px] border border-teal-200 bg-teal-50/80 px-2.5 text-[11.5px] font-semibold text-[#087f80] transition hover:bg-teal-100/80 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                  <span>Contoh File</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+
                       {/* TINGKAT 2: BARIS ASPEK */}
                       {isDomainExpanded &&
                         filteredAspects.map((asp) => {
@@ -1278,23 +1537,36 @@ export function EpssWorkspaceClient({
                                                     })
                                                   }
                                                   className="flex min-w-0 items-center gap-1.5 text-left text-[11px] font-semibold text-[#1557b0] hover:underline dark:text-blue-400"
-                                                  title={`Pratinjau: ${doc.originalName}`}
+                                                  title={`Pratinjau: ${doc.originalName}${
+                                                    doc.uploadedByRole ===
+                                                    "WALIDATA"
+                                                      ? ` · Diunggah Walidata (${doc.uploadedByName || "Walidata"})`
+                                                      : ""
+                                                  }`}
                                                 >
                                                   <Eye className="h-3 w-3 shrink-0" />
                                                   <span className="truncate">
                                                     {doc.originalName}
                                                   </span>
                                                 </button>
-                                                <a
-                                                  href={doc.filePath}
-                                                  download={doc.originalName}
-                                                  className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                                                  title={`Unduh (${formatBytes(
-                                                    doc.fileSize
-                                                  )})`}
-                                                >
-                                                  <Download className="h-3 w-3" />
-                                                </a>
+                                                <div className="flex shrink-0 items-center gap-1">
+                                                  {doc.uploadedByRole ===
+                                                    "WALIDATA" && (
+                                                    <span className="rounded bg-amber-100 px-1 py-0.5 text-[9.5px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                                                      Walidata
+                                                    </span>
+                                                  )}
+                                                  <a
+                                                    href={doc.filePath}
+                                                    download={doc.originalName}
+                                                    className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                                    title={`Unduh (${formatBytes(
+                                                      doc.fileSize
+                                                    )})`}
+                                                  >
+                                                    <Download className="h-3 w-3" />
+                                                  </a>
+                                                </div>
                                               </div>
                                             ))}
                                           </div>
@@ -1444,6 +1716,11 @@ export function EpssWorkspaceClient({
               <div className="min-w-0">
                 <p className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
                   Indikator {uploadModalIndicator.code} · {selectedOpd.shortName}
+                  {effectiveRole === "WALIDATA" && (
+                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                      Diunggah oleh Walidata
+                    </span>
+                  )}
                 </p>
                 <h3 className="mt-0.5 text-[16px] font-semibold text-[#142b45] dark:text-white">
                   {uploadModalIndicator.name}
@@ -1493,6 +1770,11 @@ export function EpssWorkspaceClient({
                           <span className="text-slate-400">
                             ({formatBytes(d.fileSize)})
                           </span>
+                          {d.uploadedByRole === "WALIDATA" && (
+                            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                              Walidata
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -1998,6 +2280,118 @@ export function EpssWorkspaceClient({
         document={previewDoc}
         onClose={() => setPreviewDoc(null)}
       />
+
+      {/* Modal Tambah Contoh File Domain (Pembina Sektoral & Superadmin) */}
+      {exampleModalDomain && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 overflow-y-auto"
+          onClick={() => setExampleModalDomain(null)}
+        >
+          <div
+            className="my-8 w-full max-w-md rounded-[12px] border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#087f80] dark:text-teal-400">
+                  Domain {exampleModalDomain.code} · {exampleModalDomain.name}
+                </p>
+                <h3 className="mt-0.5 text-[16px] font-semibold text-[#142b45] dark:text-white">
+                  Tambah Contoh File Domain
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setExampleModalDomain(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-[12px] text-slate-500 dark:text-slate-400">
+              Contoh file ini akan tampil seragam pada Domain{" "}
+              {exampleModalDomain.code} untuk seluruh OPD dan Walidata.
+            </p>
+
+            {exampleFeedback && (
+              <div
+                className={`mt-3 rounded-[8px] border px-3 py-2 text-[12px] font-medium ${
+                  exampleFeedback.type === "success"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+                }`}
+              >
+                {exampleFeedback.text}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleUploadDomainExample}
+              className="mt-4 space-y-3.5 text-[13px]"
+            >
+              <div>
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Judul Contoh File{" "}
+                  <span className="font-normal text-slate-400">(opsional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={exampleTitle}
+                  onChange={(e) => setExampleTitle(e.target.value)}
+                  placeholder="Contoh: Format Standar Data Statistik"
+                  className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 px-3 text-[13px] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Berkas (.pdf, .docx, .xlsx, .pptx, .zip · maks. 10 MB)
+                </label>
+                <input
+                  type="file"
+                  required
+                  accept=".pdf,.docx,.xlsx,.pptx,.zip"
+                  onChange={(e) => setExampleFile(e.target.files?.[0] || null)}
+                  className="mt-1 block w-full rounded-[8px] border border-dashed border-slate-300 bg-slate-50/70 p-2 text-[12px] text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-[#10345b] file:px-3 file:py-1.5 file:text-[11.5px] file:font-semibold file:text-white dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-medium text-slate-600 dark:text-slate-300">
+                  Catatan Singkat{" "}
+                  <span className="font-normal text-slate-400">(opsional)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={exampleDesc}
+                  onChange={(e) => setExampleDesc(e.target.value)}
+                  placeholder="Keterangan singkat cara penggunaan contoh file..."
+                  className="mt-1 w-full rounded-[8px] border border-slate-200 p-2.5 text-[12.5px] focus:border-[#1557b0] focus:outline-none dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setExampleModalDomain(null)}
+                  className="h-[36px] rounded-[8px] px-4 text-[12.5px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={uploadingExample || !exampleFile}
+                  className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#087f80] px-4 text-[12.5px] font-semibold text-white hover:bg-[#066667] disabled:opacity-50"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{uploadingExample ? "Mengunggah..." : "Simpan Contoh"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal Konfirmasi Mengetik: Kosongkan Isian EPSS Satu OPD (Superadmin) */}
       <TypedConfirmModal

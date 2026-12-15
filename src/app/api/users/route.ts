@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       "Nama Lengkap & Gelar": "Budi Santoso, S.Stat.",
       "Alamat Surel (Email)": "operator.distan@beraukab.go.id",
       "NIP Pegawai": "199204152019031004",
-      "Peran (OPERATOR_OPD / PEMBINA_SEKTORAL / SUPERADMIN)": "OPERATOR_OPD",
+      "Peran (OPERATOR_OPD / WALIDATA / PEMBINA_SEKTORAL / SUPERADMIN)": "OPERATOR_OPD",
       "Singkatan OPD": "Distan Berau",
       "Nama Lengkap OPD (Diisi jika OPD Baru)": "Dinas Tanaman Pangan, Hortikultura, dan Peternakan Kabupaten Berau",
       "Jabatan": "Pengelola Data Statistik Pertanian",
@@ -32,10 +32,21 @@ export async function GET(request: Request) {
       "Kata Sandi Awal": "sigap2026",
     },
     {
+      "Nama Lengkap & Gelar": "Andi Pratama, S.Kom.",
+      "Alamat Surel (Email)": "walidata.diskominfo@beraukab.go.id",
+      "NIP Pegawai": "199405102020031002",
+      "Peran (OPERATOR_OPD / WALIDATA / PEMBINA_SEKTORAL / SUPERADMIN)": "WALIDATA",
+      "Singkatan OPD": "",
+      "Nama Lengkap OPD (Diisi jika OPD Baru)": "",
+      "Jabatan": "Pengelola Walidata Daerah — Diskominfo Berau",
+      "Nomor Telepon / WA": "081255003344",
+      "Kata Sandi Awal": "sigap2026",
+    },
+    {
       "Nama Lengkap & Gelar": "Rina Wulandari, S.Tr.Stat.",
       "Alamat Surel (Email)": "rina.wulandari@bps.go.id",
       "NIP Pegawai": "199608122021022003",
-      "Peran (OPERATOR_OPD / PEMBINA_SEKTORAL / SUPERADMIN)": "PEMBINA_SEKTORAL",
+      "Peran (OPERATOR_OPD / WALIDATA / PEMBINA_SEKTORAL / SUPERADMIN)": "PEMBINA_SEKTORAL",
       "Singkatan OPD": "BPS Kab. Berau",
       "Nama Lengkap OPD (Diisi jika OPD Baru)": "",
       "Jabatan": "Statistisi Ahli Pertama — Tim Pembina EPSS",
@@ -84,7 +95,9 @@ export async function GET(request: Request) {
   });
 }
 
-function normalizeRole(raw: unknown): "SUPERADMIN" | "PEMBINA_SEKTORAL" | "OPERATOR_OPD" {
+function normalizeRole(
+  raw: unknown
+): "SUPERADMIN" | "PEMBINA_SEKTORAL" | "WALIDATA" | "OPERATOR_OPD" {
   const val = String(raw || "")
     .trim()
     .toUpperCase();
@@ -93,6 +106,9 @@ function normalizeRole(raw: unknown): "SUPERADMIN" | "PEMBINA_SEKTORAL" | "OPERA
   }
   if (val.includes("PEMBINA") || val.includes("BPS")) {
     return "PEMBINA_SEKTORAL";
+  }
+  if (val.includes("WALIDATA")) {
+    return "WALIDATA";
   }
   return "OPERATOR_OPD";
 }
@@ -306,7 +322,11 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!["SUPERADMIN", "PEMBINA_SEKTORAL", "OPERATOR_OPD"].includes(role)) {
+    if (
+      !["SUPERADMIN", "PEMBINA_SEKTORAL", "WALIDATA", "OPERATOR_OPD"].includes(
+        role
+      )
+    ) {
       return NextResponse.json(
         { error: "Peran pengguna tidak valid." },
         { status: 400 }

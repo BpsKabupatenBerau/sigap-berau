@@ -1309,8 +1309,13 @@ export function UsersClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {["ALL", "SUPERADMIN", "PEMBINA_SEKTORAL", "OPERATOR_OPD"].map(
-              (r) => (
+            {[
+              "ALL",
+              "SUPERADMIN",
+              "PEMBINA_SEKTORAL",
+              "WALIDATA",
+              "OPERATOR_OPD",
+            ].map((r) => (
                 <button
                   key={r}
                   type="button"
@@ -1439,6 +1444,8 @@ export function UsersClient({
                             ? "default"
                             : user.role === "PEMBINA_SEKTORAL"
                             ? "teal"
+                            : user.role === "WALIDATA"
+                            ? "warning"
                             : "secondary"
                         }
                       >
@@ -1447,7 +1454,10 @@ export function UsersClient({
                     </td>
                     <td className="px-4 py-4">
                       <p className="font-medium text-[#142b45] dark:text-slate-200">
-                        {user.opdName || "BPS Kabupaten Berau"}
+                        {user.opdName ||
+                          (user.role === "WALIDATA"
+                            ? "Walidata Daerah (Lintas OPD)"
+                            : "BPS Kabupaten Berau")}
                       </p>
                     </td>
                     <td className="px-4 py-4">
@@ -2027,6 +2037,12 @@ export function UsersClient({
                       value: "OPERATOR_OPD",
                       label: "Operator OPD",
                       description: "Unggah & Kelola Bukti Dukung OPD",
+                    },
+                    {
+                      value: "WALIDATA",
+                      label: "Walidata",
+                      description:
+                        "Mengisi Sebagian Bukti Dukung EPSS pada OPD",
                     },
                     {
                       value: "PEMBINA_SEKTORAL",

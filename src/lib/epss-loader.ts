@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import {
   OpdProgressSummary,
   SerializedDomain,
+  SerializedDomainExample,
 } from "@/components/epss-workspace-client";
 
 export async function loadEpssWorkspaceData({
@@ -34,6 +35,9 @@ export async function loadEpssWorkspaceData({
       include: {
         indicator: true,
         documents: {
+          include: {
+            uploadedBy: { select: { name: true, role: true } },
+          },
           orderBy: { createdAt: "desc" },
         },
         comments: {
@@ -43,6 +47,36 @@ export async function loadEpssWorkspaceData({
       },
     }),
   ]);
+
+  // Muat contoh file per domain secara aman (fallback kosong jika tabel aditif belum di-push)
+  const examplesByDomain = new Map<string, SerializedDomainExample[]>();
+  try {
+    const rawExamples = await prisma.epssDomainExample.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        uploadedBy: { select: { name: true, role: true } },
+      },
+    });
+    for (const ex of rawExamples) {
+      const list = examplesByDomain.get(ex.domainId) || [];
+      list.push({
+        id: ex.id,
+        domainId: ex.domainId,
+        title: ex.title,
+        fileName: ex.fileName,
+        originalName: ex.originalName,
+        filePath: ex.filePath,
+        mimeType: ex.mimeType,
+        fileSize: ex.fileSize,
+        description: ex.description,
+        uploadedByName: ex.uploadedBy?.name || "Pembina BPS",
+        createdAt: ex.createdAt.toISOString(),
+      });
+      examplesByDomain.set(ex.domainId, list);
+    }
+  } catch {
+    // Fallback aman bila tabel EpssDomainExample belum ada di database
+  }
 
   const totalIndicatorsCount = rawDomains.reduce(
     (acc, d) =>
@@ -115,6 +149,7 @@ export async function loadEpssWorkspaceData({
     name: dom.name,
     weight: dom.weight,
     description: dom.description,
+    examples: examplesByDomain.get(dom.id) || [],
     aspects: dom.aspects.map((asp) => ({
       id: asp.id,
       code: asp.code,
@@ -155,6 +190,8 @@ export async function loadEpssWorkspaceData({
                   targetLevel: d.targetLevel,
                   pageNumber: d.pageNumber,
                   description: d.description,
+                  uploadedByName: d.uploadedBy?.name || null,
+                  uploadedByRole: d.uploadedBy?.role || null,
                   createdAt: d.createdAt.toISOString(),
                 })),
                 comments: sub.comments.map((c) => ({

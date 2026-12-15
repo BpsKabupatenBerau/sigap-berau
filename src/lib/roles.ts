@@ -1,4 +1,8 @@
-export type UserRole = "SUPERADMIN" | "PEMBINA_SEKTORAL" | "OPERATOR_OPD";
+export type UserRole =
+  | "SUPERADMIN"
+  | "PEMBINA_SEKTORAL"
+  | "WALIDATA"
+  | "OPERATOR_OPD";
 
 export interface ActiveSession {
   realUser: {
@@ -36,6 +40,8 @@ export function getRoleLabel(role: UserRole): string {
       return "Superadmin BPS";
     case "PEMBINA_SEKTORAL":
       return "Pembina Sektoral";
+    case "WALIDATA":
+      return "Walidata";
     case "OPERATOR_OPD":
       return "Operator OPD";
   }

@@ -618,11 +618,19 @@ export function AsesmenClient({
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
-                  {effectiveRole === "OPERATOR_OPD" && userOpd ? (
+                  {!canManage ? (
                     <>
-                      <div>{renderResponseBadge(myResponse?.status)}</div>
+                      <div>
+                        {effectiveRole === "OPERATOR_OPD" && userOpd ? (
+                          renderResponseBadge(myResponse?.status)
+                        ) : (
+                          <Badge variant="outline">
+                            {submittedCount}/{targetedCount} OPD mengisi
+                          </Badge>
+                        )}
+                      </div>
                       <div className="flex items-center gap-1.5">
-                        {myResponse && (
+                        {effectiveRole === "OPERATOR_OPD" && myResponse && (
                           <a
                             href={`/api/asesmen?export=xlsx&assessmentId=${encodeURIComponent(
                               item.id
@@ -655,12 +663,14 @@ export function AsesmenClient({
                             className="inline-flex h-[34px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
                           >
                             <span>
-                              {myResponse?.status === "DIKIRIM" ||
-                              myResponse?.status === "DIREVIU"
-                                ? "Lihat Kuesioner"
-                                : myResponse?.status === "DRAF"
-                                ? "Lanjutkan"
-                                : "Isi Kuesioner"}
+                              {effectiveRole === "OPERATOR_OPD"
+                                ? myResponse?.status === "DIKIRIM" ||
+                                  myResponse?.status === "DIREVIU"
+                                  ? "Lihat Kuesioner"
+                                  : myResponse?.status === "DRAF"
+                                  ? "Lanjutkan"
+                                  : "Isi Kuesioner"
+                                : "Buka Kuesioner"}
                             </span>
                             <ExternalLink className="h-3.5 w-3.5 opacity-80" />
                           </a>

@@ -33,7 +33,7 @@ model User {
   email               String               @unique
   nip                 String?
   passwordHash        String
-  role                String               @default("OPERATOR_OPD") // SUPERADMIN | PEMBINA_SEKTORAL | OPERATOR_OPD
+  role                String               @default("OPERATOR_OPD") // SUPERADMIN | PEMBINA_SEKTORAL | WALIDATA | OPERATOR_OPD
   jabatan             String?
   phone               String?
   isActive            Boolean              @default(true)
@@ -42,6 +42,7 @@ model User {
   opdId               String?
   opd                 Opd?                 @relation(fields: [opdId], references: [id], onDelete: SetNull)
   uploadedDocs        EpssDocument[]
+  domainExamples      EpssDomainExample[]  @relation("DomainExampleUploader")
   reviewedSubmits     EpssSubmission[]     @relation("ReviewedBy")
   reviewComments      EpssReviewComment[]
   createdAssessments  Assessment[]         @relation("AssessmentAuthor")
@@ -65,12 +66,29 @@ model EpssPeriod {
 }
 
 model EpssDomain {
-  id          String       @id @default(cuid())
-  code        String       @unique // "1", "2", "3", "4", "5"
+  id          String              @id @default(cuid())
+  code        String              @unique // "1", "2", "3", "4", "5"
   name        String
-  weight      Float        // 28, 24, 19, 17, 12
+  weight      Float               // 28, 24, 19, 17, 12
   description String?
   aspects     EpssAspect[]
+  examples    EpssDomainExample[]
+}
+
+model EpssDomainExample {
+  id           String     @id @default(cuid())
+  domainId     String
+  domain       EpssDomain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  title        String
+  fileName     String
+  originalName String
+  filePath     String
+  mimeType     String
+  fileSize     Int
+  description  String?
+  uploadedById String?
+  uploadedBy   User?      @relation("DomainExampleUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime   @default(now())
 }
 
 model EpssAspect {

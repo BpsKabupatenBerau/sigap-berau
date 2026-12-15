@@ -44,6 +44,21 @@ export async function POST(request: Request) {
     const replaceDocumentId = formData.get("replaceDocumentId") as string | null;
     const file = formData.get("file") as File | null;
 
+    const isAllowedUploader =
+      effectiveUser.role === "SUPERADMIN" ||
+      effectiveUser.role === "WALIDATA" ||
+      effectiveUser.role === "OPERATOR_OPD";
+
+    if (!isAllowedUploader) {
+      return NextResponse.json(
+        {
+          error:
+            "Peran Anda tidak memiliki izin mengunggah bukti dukung EPSS.",
+        },
+        { status: 403 }
+      );
+    }
+
     const resolvedOpdId =
       effectiveUser.role === "OPERATOR_OPD"
         ? effectiveUser.opdId
@@ -236,7 +251,9 @@ export async function POST(request: Request) {
           pageNumber: pageReference.trim() || "Hal. 1",
           description:
             narrative.trim().slice(0, 180) ||
-            `Bukti dukung indikator diunggah oleh ${effectiveUser.name}`,
+            (effectiveUser.role === "WALIDATA"
+              ? `Bukti dukung dilengkapi oleh Walidata (${effectiveUser.name})`
+              : `Bukti dukung indikator diunggah oleh ${effectiveUser.name}`),
           uploadedById: effectiveUser.id,
         },
       });

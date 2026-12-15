@@ -276,6 +276,8 @@ export default async function DashboardOverviewPage({
                       <span>
                         {effectiveUser.role === "OPERATOR_OPD"
                           ? "Buka"
+                          : effectiveUser.role === "WALIDATA"
+                          ? "Isi Bukti"
                           : "Periksa"}
                       </span>
                       <ArrowRight className="h-3.5 w-3.5 text-slate-400" />

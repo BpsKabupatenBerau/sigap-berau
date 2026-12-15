@@ -155,7 +155,8 @@ export default async function DashboardAsesmenDetailPage({
         initialOpdId={resolvedOpdId}
         canSelectOpd={
           requestedMode === "fill" &&
-          effectiveUser.role === "SUPERADMIN" &&
+          (effectiveUser.role === "SUPERADMIN" ||
+            effectiveUser.role === "WALIDATA") &&
           !rawAssessment.targetOpdId
         }
         backHref="/dashboard/asesmen"
