@@ -380,10 +380,75 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const session = await getActiveSession();
+    if (!session) {
+      return NextResponse.json({ error: "Belum masuk." }, { status: 401 });
+    }
+
+    const body = await request.json();
+
+    // Aksi khusus: OPD (miliknya sendiri), Walidata, Pembina, atau Superadmin mengatur nama Kegiatan Lokus EPSS
+    if (body.action === "UPDATE_LOCUS") {
+      const { effectiveUser } = session;
+      const requestedOpdId = String(body.opdId || body.id || "").trim();
+      const targetOpdId =
+        effectiveUser.role === "OPERATOR_OPD"
+          ? effectiveUser.opdId || ""
+          : requestedOpdId || effectiveUser.opdId || "";
+
+      if (!targetOpdId) {
+        return NextResponse.json(
+          { error: "Data OPD tidak ditemukan." },
+          { status: 400 }
+        );
+      }
+
+      if (
+        effectiveUser.role === "OPERATOR_OPD" &&
+        effectiveUser.opdId !== targetOpdId
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "Anda hanya dapat mengubah kegiatan lokus untuk OPD Anda sendiri.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const activity1Name = String(body.activity1Name || "").trim() || null;
+      const activity2Name = String(body.activity2Name || "").trim() || null;
+
+      if (!activity1Name && !activity2Name) {
+        return NextResponse.json(
+          { error: "Isi minimal Nama Kegiatan Lokus 1 yang dinilai EPSS." },
+          { status: 400 }
+        );
+      }
+
+      const updated = await prisma.opd.update({
+        where: { id: targetOpdId },
+        data: {
+          activity1Name,
+          activity2Name,
+        },
+        select: {
+          id: true,
+          shortName: true,
+          activity1Name: true,
+          activity2Name: true,
+        },
+      });
+
+      return NextResponse.json({
+        ok: true,
+        message: `Kegiatan lokus EPSS ${updated.shortName} berhasil disimpan.`,
+        opd: updated,
+      });
+    }
+
     if (
-      !session ||
-      (!canManageOpd(session.realUser.role) &&
-        !canManageOpd(session.effectiveUser.role))
+      !canManageOpd(session.realUser.role) &&
+      !canManageOpd(session.effectiveUser.role)
     ) {
       return NextResponse.json(
         { error: "Hanya Superadmin atau Pembina BPS yang dapat mengubah OPD." },
@@ -391,7 +456,6 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const body = await request.json();
     const id = String(body.id || "").trim();
     const name = String(body.name || "").trim();
     const shortName = String(body.shortName || "").trim();

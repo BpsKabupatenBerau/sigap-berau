@@ -28,6 +28,8 @@ import {
   HelpCircle,
   Plus,
   BookOpen,
+  Pencil,
+  Target,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -289,6 +291,27 @@ export function EpssWorkspaceClient({
     null
   );
 
+  // Inline Kegiatan Lokus EPSS edit state (Operator OPD, Walidata, Pembina, Superadmin)
+  const [editingLocus, setEditingLocus] = React.useState(false);
+  const [locusActivity1, setLocusActivity1] = React.useState(
+    selectedOpd.activity1Name || ""
+  );
+  const [locusActivity2, setLocusActivity2] = React.useState(
+    selectedOpd.activity2Name || ""
+  );
+  const [savingLocus, setSavingLocus] = React.useState(false);
+  const [locusFeedback, setLocusFeedback] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  React.useEffect(() => {
+    setLocusActivity1(selectedOpd.activity1Name || "");
+    setLocusActivity2(selectedOpd.activity2Name || "");
+    setEditingLocus(false);
+    setLocusFeedback(null);
+  }, [selectedOpd.id, selectedOpd.activity1Name, selectedOpd.activity2Name]);
+
   // Indicator Example File modal state (Pembina Sektoral & Superadmin)
   const [exampleModalIndicator, setExampleModalIndicator] =
     React.useState<SerializedIndicator | null>(null);
@@ -321,6 +344,56 @@ export function EpssWorkspaceClient({
     effectiveRole === "SUPERADMIN" ||
     effectiveRole === "PEMBINA_SEKTORAL" ||
     effectiveRole === "WALIDATA";
+
+  const canEditLocus = canUpload || canReview;
+
+  async function handleSaveLocus(e: React.FormEvent) {
+    e.preventDefault();
+    if (!locusActivity1.trim() && !locusActivity2.trim()) {
+      setLocusFeedback({
+        type: "error",
+        text: "Isi minimal Nama Kegiatan Lokus 1 yang dinilai EPSS.",
+      });
+      return;
+    }
+
+    setSavingLocus(true);
+    setLocusFeedback(null);
+    try {
+      const res = await fetch("/api/opd", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "UPDATE_LOCUS",
+          opdId: selectedOpd.id,
+          activity1Name: locusActivity1.trim(),
+          activity2Name: locusActivity2.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setLocusFeedback({
+          type: "error",
+          text: data.error || "Gagal menyimpan kegiatan lokus EPSS.",
+        });
+        return;
+      }
+
+      setEditingLocus(false);
+      setLocusFeedback({
+        type: "success",
+        text: data.message || "Kegiatan lokus EPSS berhasil disimpan.",
+      });
+      router.refresh();
+    } catch {
+      setLocusFeedback({
+        type: "error",
+        text: "Gagal menghubungi peladen. Periksa koneksi Anda.",
+      });
+    } finally {
+      setSavingLocus(false);
+    }
+  }
 
   const handlePrepareEpssTourTable = React.useCallback(() => {
     setSelectedDomainFilter("ALL");
@@ -739,14 +812,9 @@ export function EpssWorkspaceClient({
           <h1 className="text-[20px] font-semibold tracking-tight text-[#142b45] dark:text-white">
             Penilaian EPSS
           </h1>
-          {(selectedOpd.activity1Name || selectedOpd.activity2Name) && (
-            <p className="mt-0.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
-              {selectedOpd.shortName} · Lokus:{" "}
-              {[selectedOpd.activity1Name, selectedOpd.activity2Name]
-                .filter(Boolean)
-                .join(" / ")}
-            </p>
-          )}
+          <p className="mt-0.5 truncate text-[12px] text-slate-500 dark:text-slate-400">
+            {selectedOpd.name} · Periode {selectedYear}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -856,6 +924,172 @@ export function EpssWorkspaceClient({
           </span>
         </div>
       )}
+
+      {/* Kartu Ringkas Kegiatan Lokus Penilaian EPSS (Dapat Diisi/Diubah Langsung oleh OPD) */}
+      <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900">
+        {!editingLocus ? (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#10345b] dark:text-blue-300">
+                <Target className="h-3.5 w-3.5 text-[#087f80]" />
+                <span>Kegiatan Lokus yang Dinilai EPSS</span>
+              </div>
+
+              {selectedOpd.activity1Name || selectedOpd.activity2Name ? (
+                <div className="grid grid-cols-1 gap-1.5 text-[12.5px] sm:grid-cols-2">
+                  <div className="rounded-[7px] border border-slate-100 bg-slate-50/80 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-800/50">
+                    <span className="text-[11px] font-medium text-slate-400">
+                      Kegiatan Lokus 1
+                    </span>
+                    <p className="font-medium text-[#142b45] dark:text-slate-100">
+                      {selectedOpd.activity1Name || "-"}
+                    </p>
+                  </div>
+                  <div className="rounded-[7px] border border-slate-100 bg-slate-50/80 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-800/50">
+                    <span className="text-[11px] font-medium text-slate-400">
+                      Kegiatan Lokus 2
+                    </span>
+                    <p className="font-medium text-[#142b45] dark:text-slate-100">
+                      {selectedOpd.activity2Name || "-"}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[12.5px] text-slate-500 dark:text-slate-400">
+                  Belum ada nama kegiatan lokus EPSS yang dimasukkan untuk{" "}
+                  <span className="font-medium text-[#142b45] dark:text-slate-200">
+                    {selectedOpd.shortName}
+                  </span>
+                  .
+                </p>
+              )}
+
+              {locusFeedback && (
+                <p
+                  className={`text-[12px] font-medium ${
+                    locusFeedback.type === "success"
+                      ? "text-emerald-700 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {locusFeedback.text}
+                </p>
+              )}
+            </div>
+
+            {canEditLocus && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLocusActivity1(selectedOpd.activity1Name || "");
+                  setLocusActivity2(selectedOpd.activity2Name || "");
+                  setLocusFeedback(null);
+                  setEditingLocus(true);
+                }}
+                className={`inline-flex h-[34px] shrink-0 items-center gap-1.5 rounded-[8px] px-3 text-[12px] font-semibold transition ${
+                  selectedOpd.activity1Name || selectedOpd.activity2Name
+                    ? "border border-slate-200 bg-white text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    : "bg-[#087f80] text-white hover:bg-[#066667]"
+                }`}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                <span>
+                  {selectedOpd.activity1Name || selectedOpd.activity2Name
+                    ? "Ubah Lokus"
+                    : "Isi Kegiatan Lokus"}
+                </span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <form onSubmit={handleSaveLocus} className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#10345b] dark:text-blue-300">
+                <Target className="h-3.5 w-3.5 text-[#087f80]" />
+                <span>
+                  Atur Nama Kegiatan Lokus EPSS · {selectedOpd.shortName}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingLocus(false);
+                  setLocusFeedback(null);
+                }}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label="Tutup edit lokus"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {locusFeedback && locusFeedback.type === "error" && (
+              <p className="text-[12px] font-medium text-rose-600 dark:text-rose-400">
+                {locusFeedback.text}
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="epss-locus-1"
+                  className="block text-[12px] font-medium text-slate-600 dark:text-slate-300"
+                >
+                  Nama Kegiatan Lokus 1
+                </label>
+                <input
+                  id="epss-locus-1"
+                  type="text"
+                  required
+                  value={locusActivity1}
+                  onChange={(e) => setLocusActivity1(e.target.value)}
+                  placeholder="Contoh: Kompilasi Data Profil Kesehatan Kab. Berau"
+                  className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 bg-white px-3 text-[13px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="epss-locus-2"
+                  className="block text-[12px] font-medium text-slate-600 dark:text-slate-300"
+                >
+                  Nama Kegiatan Lokus 2{" "}
+                  <span className="font-normal text-slate-400">(opsional)</span>
+                </label>
+                <input
+                  id="epss-locus-2"
+                  type="text"
+                  value={locusActivity2}
+                  onChange={(e) => setLocusActivity2(e.target.value)}
+                  placeholder="Contoh: Survei Kepuasan Layanan Publik"
+                  className="mt-1 h-[38px] w-full rounded-[8px] border border-slate-200 bg-white px-3 text-[13px] text-[#142b45] placeholder:text-slate-400 focus:border-[#1557b0] focus:outline-none focus:ring-2 focus:ring-[#1557b0]/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={savingLocus}
+                onClick={() => {
+                  setEditingLocus(false);
+                  setLocusFeedback(null);
+                }}
+                className="h-[34px] rounded-[8px] px-3.5 text-[12px] font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingLocus}
+                className="h-[34px] rounded-[8px] bg-[#10345b] px-4 text-[12px] font-semibold text-white hover:bg-[#142b45] disabled:opacity-50 dark:bg-[#1557b0]"
+              >
+                {savingLocus ? "Menyimpan..." : "Simpan Lokus"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
 
       {/* Strip Metrik Ringkas (4 Angka Utama OPD Aktif) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
