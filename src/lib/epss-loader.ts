@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import {
   OpdProgressSummary,
   SerializedDomain,
-  SerializedDomainExample,
+  SerializedIndicatorExample,
 } from "@/components/epss-workspace-client";
 
 export async function loadEpssWorkspaceData({
@@ -48,20 +48,20 @@ export async function loadEpssWorkspaceData({
     }),
   ]);
 
-  // Muat contoh file per domain secara aman (fallback kosong jika tabel aditif belum di-push)
-  const examplesByDomain = new Map<string, SerializedDomainExample[]>();
+  // Muat contoh file per indikator secara aman (fallback kosong jika tabel aditif belum di-push)
+  const examplesByIndicator = new Map<string, SerializedIndicatorExample[]>();
   try {
-    const rawExamples = await prisma.epssDomainExample.findMany({
+    const rawExamples = await prisma.epssIndicatorExample.findMany({
       orderBy: { createdAt: "desc" },
       include: {
         uploadedBy: { select: { name: true, role: true } },
       },
     });
     for (const ex of rawExamples) {
-      const list = examplesByDomain.get(ex.domainId) || [];
+      const list = examplesByIndicator.get(ex.indicatorId) || [];
       list.push({
         id: ex.id,
-        domainId: ex.domainId,
+        indicatorId: ex.indicatorId,
         title: ex.title,
         fileName: ex.fileName,
         originalName: ex.originalName,
@@ -72,10 +72,10 @@ export async function loadEpssWorkspaceData({
         uploadedByName: ex.uploadedBy?.name || "Pembina BPS",
         createdAt: ex.createdAt.toISOString(),
       });
-      examplesByDomain.set(ex.domainId, list);
+      examplesByIndicator.set(ex.indicatorId, list);
     }
   } catch {
-    // Fallback aman bila tabel EpssDomainExample belum ada di database
+    // Fallback aman bila tabel EpssIndicatorExample belum ada di database
   }
 
   const totalIndicatorsCount = rawDomains.reduce(
@@ -149,7 +149,6 @@ export async function loadEpssWorkspaceData({
     name: dom.name,
     weight: dom.weight,
     description: dom.description,
-    examples: examplesByDomain.get(dom.id) || [],
     aspects: dom.aspects.map((asp) => ({
       id: asp.id,
       code: asp.code,
@@ -169,6 +168,7 @@ export async function loadEpssWorkspaceData({
           level4Criteria: ind.level4Criteria,
           level5Criteria: ind.level5Criteria,
           notes: ind.notes,
+          examples: examplesByIndicator.get(ind.id) || [],
           submission: sub
             ? {
                 id: sub.id,

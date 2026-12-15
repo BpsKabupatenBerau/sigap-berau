@@ -42,8 +42,8 @@ model User {
   opdId               String?
   opd                 Opd?                 @relation(fields: [opdId], references: [id], onDelete: SetNull)
   uploadedDocs        EpssDocument[]
-  domainExamples      EpssDomainExample[]  @relation("DomainExampleUploader")
-  reviewedSubmits     EpssSubmission[]     @relation("ReviewedBy")
+  indicatorExamples   EpssIndicatorExample[] @relation("IndicatorExampleUploader")
+  reviewedSubmits     EpssSubmission[]       @relation("ReviewedBy")
   reviewComments      EpssReviewComment[]
   createdAssessments  Assessment[]         @relation("AssessmentAuthor")
   submittedResponses  AssessmentResponse[] @relation("ResponseSubmitter")
@@ -66,29 +66,12 @@ model EpssPeriod {
 }
 
 model EpssDomain {
-  id          String              @id @default(cuid())
-  code        String              @unique // "1", "2", "3", "4", "5"
+  id          String       @id @default(cuid())
+  code        String       @unique // "1", "2", "3", "4", "5"
   name        String
-  weight      Float               // 28, 24, 19, 17, 12
+  weight      Float        // 28, 24, 19, 17, 12
   description String?
   aspects     EpssAspect[]
-  examples    EpssDomainExample[]
-}
-
-model EpssDomainExample {
-  id           String     @id @default(cuid())
-  domainId     String
-  domain       EpssDomain @relation(fields: [domainId], references: [id], onDelete: Cascade)
-  title        String
-  fileName     String
-  originalName String
-  filePath     String
-  mimeType     String
-  fileSize     Int
-  description  String?
-  uploadedById String?
-  uploadedBy   User?      @relation("DomainExampleUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
-  createdAt    DateTime   @default(now())
 }
 
 model EpssAspect {
@@ -102,13 +85,13 @@ model EpssAspect {
 }
 
 model EpssIndicator {
-  id             String           @id @default(cuid())
-  code           String           @unique // "10101" .. "50303" (38 indicators)
+  id             String                 @id @default(cuid())
+  code           String                 @unique // "10101" .. "50303" (38 indicators)
   name           String
-  weight         Float            // Weight within aspect (%)
-  totalWeight    Float            // Effective weight in total IPS (%)
+  weight         Float                  // Weight within aspect (%)
+  totalWeight    Float                  // Effective weight in total IPS (%)
   aspectId       String
-  aspect         EpssAspect       @relation(fields: [aspectId], references: [id], onDelete: Cascade)
+  aspect         EpssAspect             @relation(fields: [aspectId], references: [id], onDelete: Cascade)
   level1Criteria String
   level2Criteria String
   level3Criteria String
@@ -116,6 +99,23 @@ model EpssIndicator {
   level5Criteria String
   notes          String?
   submissions    EpssSubmission[]
+  examples       EpssIndicatorExample[]
+}
+
+model EpssIndicatorExample {
+  id           String        @id @default(cuid())
+  indicatorId  String
+  indicator    EpssIndicator @relation(fields: [indicatorId], references: [id], onDelete: Cascade)
+  title        String
+  fileName     String
+  originalName String
+  filePath     String
+  mimeType     String
+  fileSize     Int
+  description  String?
+  uploadedById String?
+  uploadedBy   User?         @relation("IndicatorExampleUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime      @default(now())
 }
 
 model EpssSubmission {

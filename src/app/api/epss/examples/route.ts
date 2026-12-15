@@ -41,10 +41,10 @@ export async function GET() {
   }
 
   try {
-    const examples = await prisma.epssDomainExample.findMany({
+    const examples = await prisma.epssIndicatorExample.findMany({
       orderBy: { createdAt: "desc" },
       include: {
-        domain: { select: { id: true, code: true, name: true } },
+        indicator: { select: { id: true, code: true, name: true } },
         uploadedBy: { select: { name: true, role: true } },
       },
     });
@@ -69,21 +69,21 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Hanya Pembina Sektoral BPS atau Superadmin yang dapat menambahkan contoh file domain EPSS.",
+            "Hanya Pembina Sektoral BPS atau Superadmin yang dapat menambahkan contoh file bukti dukung.",
         },
         { status: 403 }
       );
     }
 
     const formData = await request.formData();
-    const domainId = String(formData.get("domainId") || "").trim();
+    const indicatorId = String(formData.get("indicatorId") || "").trim();
     const rawTitle = String(formData.get("title") || "").trim();
     const description = String(formData.get("description") || "").trim() || null;
     const file = formData.get("file") as File | null;
 
-    if (!domainId) {
+    if (!indicatorId) {
       return NextResponse.json(
-        { error: "Domain EPSS wajib dipilih." },
+        { error: "Indikator EPSS wajib dipilih." },
         { status: 400 }
       );
     }
@@ -116,14 +116,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const domain = await prisma.epssDomain.findUnique({
-      where: { id: domainId },
+    const indicator = await prisma.epssIndicator.findUnique({
+      where: { id: indicatorId },
       select: { id: true, code: true, name: true },
     });
 
-    if (!domain) {
+    if (!indicator) {
       return NextResponse.json(
-        { error: "Domain EPSS tidak ditemukan." },
+        { error: "Indikator EPSS tidak ditemukan." },
         { status: 404 }
       );
     }
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
     const safeBaseName = file.name
       .replace(/[^a-zA-Z0-9._-]/g, "_")
       .replace(/_{2,}/g, "_");
-    const uniqueFileName = `D${domain.code}_${Date.now()}_${safeBaseName}`;
+    const uniqueFileName = `IND_${indicator.code}_${Date.now()}_${safeBaseName}`;
     const resolvedMime = resolveMimeType(ext, file.type);
 
     const arrayBuffer = await file.arrayBuffer();
@@ -141,7 +141,7 @@ export async function POST(request: Request) {
 
     if (isSupabaseStorageConfigured()) {
       const { publicUrl } = await uploadBufferToSupabase({
-        folder: `epss-examples/domain-${domain.code}`,
+        folder: `epss-examples/indicator-${indicator.code}`,
         fileName: uniqueFileName,
         buffer,
         contentType: resolvedMime,
@@ -169,9 +169,9 @@ export async function POST(request: Request) {
     }
 
     const defaultTitle = path.basename(file.name, ext).replace(/[_-]+/g, " ");
-    const created = await prisma.epssDomainExample.create({
+    const created = await prisma.epssIndicatorExample.create({
       data: {
-        domainId: domain.id,
+        indicatorId: indicator.id,
         title: rawTitle || defaultTitle || file.name,
         fileName: uniqueFileName,
         originalName: file.name,
@@ -186,14 +186,14 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       example: created,
-      message: `Contoh file "${created.title}" berhasil ditambahkan ke Domain ${domain.code} dan tampil untuk seluruh OPD.`,
+      message: `Contoh file "${created.title}" berhasil ditambahkan ke Indikator ${indicator.code} dan tampil untuk seluruh OPD.`,
     });
   } catch (error) {
-    console.error("Upload EPSS domain example error:", error);
+    console.error("Upload EPSS indicator example error:", error);
     return NextResponse.json(
       {
         error:
-          "Gagal mengunggah contoh file domain. Pastikan skema tabel EpssDomainExample telah disinkronkan.",
+          "Gagal mengunggah contoh file indikator. Pastikan skema tabel EpssIndicatorExample telah disinkronkan.",
       },
       { status: 500 }
     );
@@ -214,7 +214,7 @@ export async function DELETE(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Hanya Pembina Sektoral BPS atau Superadmin yang dapat menghapus contoh file domain.",
+            "Hanya Pembina Sektoral BPS atau Superadmin yang dapat menghapus contoh file bukti dukung.",
         },
         { status: 403 }
       );
@@ -229,7 +229,7 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const existing = await prisma.epssDomainExample.findUnique({
+    const existing = await prisma.epssIndicatorExample.findUnique({
       where: { id },
     });
     if (!existing) {
@@ -261,16 +261,16 @@ export async function DELETE(request: Request) {
       }
     }
 
-    await prisma.epssDomainExample.delete({ where: { id } });
+    await prisma.epssIndicatorExample.delete({ where: { id } });
 
     return NextResponse.json({
       success: true,
       message: `Contoh file "${existing.title}" berhasil dihapus.`,
     });
   } catch (error) {
-    console.error("Delete EPSS domain example error:", error);
+    console.error("Delete EPSS indicator example error:", error);
     return NextResponse.json(
-      { error: "Gagal menghapus contoh file domain." },
+      { error: "Gagal menghapus contoh file indikator." },
       { status: 500 }
     );
   }
