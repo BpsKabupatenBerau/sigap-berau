@@ -39,6 +39,31 @@ export interface MaterialItem {
   author: string;
   downloadCount: number;
   publishedLabel: string;
+  updatedAt: string | Date;
+}
+
+function formatUpdatedAt(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "Asia/Makassar",
+  }).format(date);
+}
+
+function formatUpdatedAtTitle(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Makassar",
+  }).format(date)} WITA`;
 }
 
 export type FolderKey = "Modul Pembinaan" | "Panduan EPSS" | "Regulasi";
@@ -416,7 +441,7 @@ export function MateriClient({
               <table className="w-full table-fixed text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-[#e1e8f0] text-[12px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                    <th className="w-[46%] px-4 py-2.5">
+                    <th className="w-[45%] px-4 py-2.5">
                       <button
                         type="button"
                         onClick={() => setSortAsc((prev) => !prev)}
@@ -434,7 +459,7 @@ export function MateriClient({
                     <th className="hidden w-[16%] px-3 py-2.5 lg:table-cell">
                       Pemilik
                     </th>
-                    <th className="hidden w-[11%] px-3 py-2.5 sm:table-cell">
+                    <th className="hidden w-[12%] px-3 py-2.5 sm:table-cell">
                       Diubah
                     </th>
                     <th className="hidden w-[9%] px-3 py-2.5 sm:table-cell">
@@ -495,8 +520,11 @@ export function MateriClient({
                           {item.author}
                         </td>
 
-                        <td className="hidden whitespace-nowrap px-3 py-2.5 text-[12.5px] text-slate-500 sm:table-cell dark:text-slate-400">
-                          {item.publishedLabel}
+                        <td
+                          className="hidden whitespace-nowrap px-3 py-2.5 text-[12.5px] text-slate-500 sm:table-cell dark:text-slate-400"
+                          title={formatUpdatedAtTitle(item.updatedAt)}
+                        >
+                          {formatUpdatedAt(item.updatedAt)}
                         </td>
 
                         <td className="hidden whitespace-nowrap px-3 py-2.5 text-[12.5px] text-slate-500 sm:table-cell dark:text-slate-400">
@@ -612,7 +640,12 @@ export function MateriClient({
 
                 <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
                   <span className="truncate">{item.fileSize}</span>
-                  <span className="shrink-0">{item.publishedLabel}</span>
+                  <span
+                    className="shrink-0"
+                    title={formatUpdatedAtTitle(item.updatedAt)}
+                  >
+                    {formatUpdatedAt(item.updatedAt)}
+                  </span>
                 </div>
               </div>
             ))}

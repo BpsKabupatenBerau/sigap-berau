@@ -131,6 +131,12 @@ export async function POST(request: Request) {
       );
     }
 
+    const publishedLabel = new Intl.DateTimeFormat("id-ID", {
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Makassar",
+    }).format(new Date());
+
     const created = await prisma.learningMaterial.create({
       data: {
         title,
@@ -144,7 +150,7 @@ export async function POST(request: Request) {
           description ||
           `Materi dalam folder ${category} diunggah oleh ${session.effectiveUser.name}.`,
         author: session.effectiveUser.name,
-        publishedLabel: "Nov 2026",
+        publishedLabel,
       },
     });
 

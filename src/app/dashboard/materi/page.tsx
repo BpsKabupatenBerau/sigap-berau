@@ -13,10 +13,16 @@ export default async function MateriPage() {
     orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
   });
 
+  const serializedMaterials = materials.map((item) => ({
+    ...item,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+  }));
+
   const canManage =
     session.effectiveUser.role === "PEMBINA_SEKTORAL" ||
     session.effectiveUser.role === "SUPERADMIN";
 
-  return <MateriClient materials={materials} canManage={canManage} />;
+  return <MateriClient materials={serializedMaterials} canManage={canManage} />;
 }
 
