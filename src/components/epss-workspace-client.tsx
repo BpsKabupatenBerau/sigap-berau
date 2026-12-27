@@ -784,23 +784,161 @@ export function EpssWorkspaceClient({
     };
   });
 
+  const filteredDomainTree = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return domains
+      .filter(
+        (dom) => selectedDomainFilter === "ALL" || dom.code === selectedDomainFilter
+      )
+      .map((dom) => {
+        const filteredAspects = dom.aspects
+          .map((asp) => {
+            const indicators = asp.indicators.filter((ind) => {
+              const status = ind.submission?.status || "BELUM_DIISI";
+              const matchStatus =
+                selectedStatusFilter === "ALL" || status === selectedStatusFilter;
+              const matchQuery =
+                !q ||
+                ind.code.includes(q) ||
+                ind.name.toLowerCase().includes(q) ||
+                asp.name.toLowerCase().includes(q);
+              return matchStatus && matchQuery;
+            });
+
+            const aspTotal = indicators.length;
+            const aspFilled = indicators.filter(
+              (i) => i.submission && i.submission.status !== "BELUM_DIISI"
+            ).length;
+            const aspVerified = indicators.filter(
+              (i) => i.submission?.status === "TERVERIFIKASI"
+            ).length;
+            const aspDocs = indicators.reduce(
+              (acc, i) => acc + (i.submission?.documents.length || 0),
+              0
+            );
+            const aspSelfList = indicators.filter((i) => i.submission?.selfScore);
+            const avgAspSelf =
+              aspSelfList.length > 0
+                ? (
+                    aspSelfList.reduce(
+                      (acc, i) => acc + (i.submission?.selfScore || 0),
+                      0
+                    ) / aspSelfList.length
+                  ).toFixed(1)
+                : "-";
+            const aspBpsList = indicators.filter(
+              (i) => i.submission?.maturityScore
+            );
+            const avgAspBps =
+              aspBpsList.length > 0
+                ? (
+                    aspBpsList.reduce(
+                      (acc, i) => acc + (i.submission?.maturityScore || 0),
+                      0
+                    ) / aspBpsList.length
+                  ).toFixed(1)
+                : "-";
+
+            return {
+              ...asp,
+              indicators,
+              aspTotal,
+              aspFilled,
+              aspVerified,
+              aspDocs,
+              avgAspSelf,
+              avgAspBps,
+            };
+          })
+          .filter((asp) => asp.indicators.length > 0);
+
+        const allDomInds = dom.aspects.flatMap((a) => a.indicators);
+        const domFilledCount = allDomInds.filter(
+          (i) => i.submission && i.submission.status !== "BELUM_DIISI"
+        ).length;
+        const domVerifiedCount = allDomInds.filter(
+          (i) => i.submission?.status === "TERVERIFIKASI"
+        ).length;
+        const domDocsCount = allDomInds.reduce(
+          (acc, i) => acc + (i.submission?.documents.length || 0),
+          0
+        );
+        const domSelfScored = allDomInds.filter((i) => i.submission?.selfScore);
+        const avgDomSelf =
+          domSelfScored.length > 0
+            ? (
+                domSelfScored.reduce(
+                  (acc, i) => acc + (i.submission?.selfScore || 0),
+                  0
+                ) / domSelfScored.length
+              ).toFixed(2)
+            : "-";
+        const domBpsScored = allDomInds.filter(
+          (i) => i.submission?.maturityScore
+        );
+        const avgDomBps =
+          domBpsScored.length > 0
+            ? (
+                domBpsScored.reduce(
+                  (acc, i) => acc + (i.submission?.maturityScore || 0),
+                  0
+                ) / domBpsScored.length
+              ).toFixed(2)
+            : "-";
+
+        return {
+          dom,
+          filteredAspects,
+          allDomInds,
+          domFilledCount,
+          domVerifiedCount,
+          domDocsCount,
+          avgDomSelf,
+          avgDomBps,
+        };
+      })
+      .filter((entry) => entry.filteredAspects.length > 0);
+  }, [domains, selectedDomainFilter, selectedStatusFilter, searchQuery]);
+
   function renderStatusBadge(status?: string) {
+    const cls =
+      "justify-center whitespace-normal px-2 py-0.5 text-center text-[10.5px] leading-tight";
     switch (status) {
       case "TERVERIFIKASI":
-        return <Badge variant="success">Terverifikasi BPS</Badge>;
+        return (
+          <Badge variant="success" className={cls}>
+            Terverifikasi
+          </Badge>
+        );
       case "MENUNGGU_PERIKSA":
-        return <Badge variant="warning">Menunggu Periksa</Badge>;
+        return (
+          <Badge variant="warning" className={cls}>
+            Menunggu Periksa
+          </Badge>
+        );
       case "REVISI":
-        return <Badge variant="destructive">Perlu Revisi</Badge>;
+        return (
+          <Badge variant="destructive" className={cls}>
+            Perlu Revisi
+          </Badge>
+        );
       case "DRAF":
-        return <Badge variant="secondary">Draf Mandiri</Badge>;
+        return (
+          <Badge variant="secondary" className={cls}>
+            Draf Mandiri
+          </Badge>
+        );
       default:
-        return <Badge variant="outline">Belum Diisi</Badge>;
+        return (
+          <Badge variant="outline" className={cls}>
+            Belum Diisi
+          </Badge>
+        );
     }
   }
 
   return (
-    <div className="mx-auto max-w-[1160px] space-y-5">
+    <div className="mx-auto max-w-[1360px] space-y-5">
       {/* Header 1 Baris: Judul + Periode + Ekspor */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -1213,132 +1351,68 @@ export function EpssWorkspaceClient({
           </div>
         </div>
 
-        {/* Satu Tabel Utuh dengan Header Kolom Bertingkat (2 Baris thead) */}
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-[13px]">
+        {/* Tampilan Tabel Desktop/Laptop (≥ 1024px): table-fixed tanpa scroll samping */}
+        <div className="hidden lg:block">
+          <table className="w-full table-fixed border-collapse text-left text-[12.5px]">
             <thead>
               {/* Baris Header 1: Pengelompokan Kolom Utama */}
-              <tr className="border-b border-white/15 bg-[#10345b] text-[11px] font-bold uppercase tracking-wider text-white">
+              <tr className="border-b border-white/15 bg-[#10345b] text-[10.5px] font-bold uppercase tracking-wider text-white">
                 <th
                   rowSpan={2}
-                  className="border-r border-white/15 px-4 py-3 align-middle"
+                  className="border-r border-white/15 px-3.5 py-2.5 align-middle"
                 >
                   Hierarki Evaluasi EPSS (Domain ▸ Aspek ▸ Indikator)
                 </th>
                 <th
                   rowSpan={2}
-                  className="w-[82px] border-r border-white/15 px-2.5 py-3 text-center align-middle"
+                  className="hidden w-[60px] border-r border-white/15 px-2 py-2.5 text-center align-middle xl:table-cell"
                 >
                   Bobot
                 </th>
                 <th
                   colSpan={2}
-                  className="border-b border-r border-white/15 bg-[#142b45] px-3 py-2 text-center"
+                  className="border-b border-r border-white/15 bg-[#142b45] px-2.5 py-1.5 text-center"
                 >
                   Pemenuhan Bukti Dukung OPD
                 </th>
                 <th
-                  colSpan={2}
-                  className="border-b border-r border-white/15 bg-[#087f80] px-3 py-2 text-center"
+                  rowSpan={2}
+                  className="w-[152px] border-r border-white/15 bg-[#087f80] px-2.5 py-2.5 text-center align-middle xl:w-[168px]"
                 >
-                  Tingkat Kematangan (Level 1–5)
+                  Tingkat Kematangan
                 </th>
                 <th
                   rowSpan={2}
-                  className="w-[130px] px-4 py-3 text-right align-middle"
+                  className="w-[88px] px-2.5 py-2.5 text-center align-middle xl:w-[98px]"
                 >
                   Aksi
                 </th>
               </tr>
 
-              {/* Baris Header 2: Sub-Kolom */}
-              <tr className="border-b border-[#cbd5e1] bg-[#f1f5f9] text-[11px] font-bold uppercase tracking-wider text-[#142b45] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <th className="w-[225px] border-r border-[#e1e8f0] px-3 py-2 dark:border-slate-700">
+              {/* Baris Header 2: Sub-Kolom Bukti Dukung */}
+              <tr className="border-b border-[#cbd5e1] bg-[#f1f5f9] text-[10.5px] font-bold uppercase tracking-wider text-[#142b45] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                <th className="w-[148px] border-r border-[#e1e8f0] px-2.5 py-1.5 dark:border-slate-700 xl:w-[190px] 2xl:w-[225px]">
                   Berkas Dokumen
                 </th>
-                <th className="w-[135px] border-r border-[#e1e8f0] px-3 py-2 text-center dark:border-slate-700">
+                <th className="w-[100px] border-r border-[#e1e8f0] px-2 py-1.5 text-center dark:border-slate-700 xl:w-[114px]">
                   Status
-                </th>
-                <th className="w-[95px] border-r border-[#e1e8f0] px-2.5 py-2 text-center dark:border-slate-700">
-                  Mandiri OPD
-                </th>
-                <th className="w-[180px] border-r border-[#e1e8f0] px-3 py-2 dark:border-slate-700">
-                  Skor Akhir BPS
                 </th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-[#e1e8f0] dark:divide-slate-800">
-              {domains
-                .filter(
-                  (dom) =>
-                    selectedDomainFilter === "ALL" ||
-                    dom.code === selectedDomainFilter
-                )
-                .map((dom) => {
+              {filteredDomainTree.map(
+                ({
+                  dom,
+                  filteredAspects,
+                  allDomInds,
+                  domFilledCount,
+                  domVerifiedCount,
+                  domDocsCount,
+                  avgDomSelf,
+                  avgDomBps,
+                }) => {
                   const isDomainExpanded = expandedDomains[dom.code] ?? true;
-
-                  const filteredAspects = dom.aspects
-                    .map((asp) => ({
-                      ...asp,
-                      indicators: asp.indicators.filter((ind) => {
-                        const status = ind.submission?.status || "BELUM_DIISI";
-                        const matchStatus =
-                          selectedStatusFilter === "ALL" ||
-                          status === selectedStatusFilter;
-                        const matchQuery =
-                          !searchQuery ||
-                          ind.code.includes(searchQuery) ||
-                          ind.name
-                            .toLowerCase()
-                            .includes(searchQuery.toLowerCase()) ||
-                          asp.name
-                            .toLowerCase()
-                            .includes(searchQuery.toLowerCase());
-                        return matchStatus && matchQuery;
-                      }),
-                    }))
-                    .filter((asp) => asp.indicators.length > 0);
-
-                  if (filteredAspects.length === 0) return null;
-
-                  // Hitung agregat tingkat Domain
-                  const allDomInds = dom.aspects.flatMap((a) => a.indicators);
-                  const domFilledCount = allDomInds.filter(
-                    (i) => i.submission && i.submission.status !== "BELUM_DIISI"
-                  ).length;
-                  const domVerifiedCount = allDomInds.filter(
-                    (i) => i.submission?.status === "TERVERIFIKASI"
-                  ).length;
-                  const domDocsCount = allDomInds.reduce(
-                    (acc, i) => acc + (i.submission?.documents.length || 0),
-                    0
-                  );
-                  const domSelfScored = allDomInds.filter(
-                    (i) => i.submission?.selfScore
-                  );
-                  const avgDomSelf =
-                    domSelfScored.length > 0
-                      ? (
-                          domSelfScored.reduce(
-                            (acc, i) => acc + (i.submission?.selfScore || 0),
-                            0
-                          ) / domSelfScored.length
-                        ).toFixed(2)
-                      : "-";
-                  const domBpsScored = allDomInds.filter(
-                    (i) => i.submission?.maturityScore
-                  );
-                  const avgDomBps =
-                    domBpsScored.length > 0
-                      ? (
-                          domBpsScored.reduce(
-                            (acc, i) =>
-                              acc + (i.submission?.maturityScore || 0),
-                            0
-                          ) / domBpsScored.length
-                        ).toFixed(2)
-                      : "-";
 
                   return (
                     <React.Fragment key={dom.id}>
@@ -1352,46 +1426,56 @@ export function EpssWorkspaceClient({
                         }
                         className="cursor-pointer bg-[#10345b]/95 text-white transition hover:bg-[#10345b] dark:bg-slate-800 dark:hover:bg-slate-750"
                       >
-                        <td className="border-r border-white/10 px-4 py-3">
-                          <div className="flex items-center gap-2.5">
+                        <td className="border-r border-white/10 px-3.5 py-2.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {isDomainExpanded ? (
                               <ChevronDown className="h-4 w-4 shrink-0 text-[#90dfd7]" />
                             ) : (
                               <ChevronRight className="h-4 w-4 shrink-0 text-[#90dfd7]" />
                             )}
-                            <span className="rounded bg-[#087f80] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                            <span className="rounded bg-[#087f80] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
                               DOMAIN {dom.code}
                             </span>
-                            <span className="text-[13px] font-bold">
+                            <span className="text-[12.5px] font-bold">
                               {dom.name}
                             </span>
                             <span className="text-[11px] text-[#acc5df]">
                               ({dom.aspects.length} Aspek · {allDomInds.length}{" "}
-                              Indikator)
+                              Ind.)
+                            </span>
+                            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#90dfd7] xl:hidden">
+                              {dom.weight}%
                             </span>
                           </div>
                         </td>
-                        <td className="border-r border-white/10 px-2.5 py-3 text-center font-mono text-[12px] font-bold text-[#90dfd7]">
+                        <td className="hidden border-r border-white/10 px-2 py-2.5 text-center font-mono text-[11.5px] font-bold text-[#90dfd7] xl:table-cell">
                           {dom.weight}%
                         </td>
-                        <td className="border-r border-white/10 px-3 py-3 text-[12px] text-[#acc5df]">
+                        <td className="border-r border-white/10 px-2.5 py-2.5 text-[11.5px] text-[#acc5df]">
                           <span className="font-semibold text-white">
                             {domDocsCount}
                           </span>{" "}
-                          berkas ({domFilledCount}/{allDomInds.length} terisi)
+                          berkas ({domFilledCount}/{allDomInds.length})
                         </td>
-                        <td className="border-r border-white/10 px-3 py-3 text-center">
-                          <span className="inline-block rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
-                            {domVerifiedCount}/{allDomInds.length} Terverifikasi
+                        <td className="border-r border-white/10 px-2 py-2.5 text-center">
+                          <span className="inline-block rounded-full bg-white/15 px-2 py-0.5 text-[10.5px] font-semibold text-white">
+                            {domVerifiedCount}/{allDomInds.length} Verif.
                           </span>
                         </td>
-                        <td className="border-r border-white/10 px-2.5 py-3 text-center font-mono text-[12px] font-bold text-white">
-                          {avgDomSelf}
+                        <td className="border-r border-white/10 px-2.5 py-2.5 font-mono text-[11px]">
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[#acc5df]">
+                              Mandiri:{" "}
+                              <strong className="text-white">
+                                {avgDomSelf}
+                              </strong>
+                            </span>
+                            <span className="font-bold text-[#90dfd7]">
+                              BPS: {avgDomBps}
+                            </span>
+                          </div>
                         </td>
-                        <td className="border-r border-white/10 px-3 py-3 font-mono text-[12px] font-bold text-[#90dfd7]">
-                          Rata-rata: {avgDomBps}
-                        </td>
-                        <td className="px-4 py-3 text-right text-[11px] font-medium text-[#acc5df]">
+                        <td className="px-2.5 py-2.5 text-center text-[11px] font-medium text-[#acc5df]">
                           {isDomainExpanded ? "Tutup ▴" : "Buka ▾"}
                         </td>
                       </tr>
@@ -1401,46 +1485,6 @@ export function EpssWorkspaceClient({
                         filteredAspects.map((asp) => {
                           const isAspectExpanded =
                             expandedAspects[asp.id] ?? true;
-                          const aspTotal = asp.indicators.length;
-                          const aspFilled = asp.indicators.filter(
-                            (i) =>
-                              i.submission &&
-                              i.submission.status !== "BELUM_DIISI"
-                          ).length;
-                          const aspVerified = asp.indicators.filter(
-                            (i) => i.submission?.status === "TERVERIFIKASI"
-                          ).length;
-                          const aspDocs = asp.indicators.reduce(
-                            (acc, i) =>
-                              acc + (i.submission?.documents.length || 0),
-                            0
-                          );
-                          const aspSelfList = asp.indicators.filter(
-                            (i) => i.submission?.selfScore
-                          );
-                          const avgAspSelf =
-                            aspSelfList.length > 0
-                              ? (
-                                  aspSelfList.reduce(
-                                    (acc, i) =>
-                                      acc + (i.submission?.selfScore || 0),
-                                    0
-                                  ) / aspSelfList.length
-                                ).toFixed(1)
-                              : "-";
-                          const aspBpsList = asp.indicators.filter(
-                            (i) => i.submission?.maturityScore
-                          );
-                          const avgAspBps =
-                            aspBpsList.length > 0
-                              ? (
-                                  aspBpsList.reduce(
-                                    (acc, i) =>
-                                      acc + (i.submission?.maturityScore || 0),
-                                    0
-                                  ) / aspBpsList.length
-                                ).toFixed(1)
-                              : "-";
 
                           return (
                             <React.Fragment key={asp.id}>
@@ -1453,44 +1497,50 @@ export function EpssWorkspaceClient({
                                 }
                                 className="cursor-pointer bg-[#ebf3ff]/75 text-[#10345b] transition hover:bg-[#dbeafe]/80 dark:bg-slate-800/70 dark:text-blue-200 dark:hover:bg-slate-800"
                               >
-                                <td className="border-r border-[#e1e8f0] py-2.5 pl-8 pr-4 dark:border-slate-700">
-                                  <div className="flex items-center gap-2">
+                                <td className="border-r border-[#e1e8f0] py-2 pl-4 pr-3 dark:border-slate-700 xl:pl-6">
+                                  <div className="flex flex-wrap items-center gap-1.5">
                                     {isAspectExpanded ? (
                                       <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#1557b0] dark:text-blue-400" />
                                     ) : (
                                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#1557b0] dark:text-blue-400" />
                                     )}
-                                    <span className="rounded bg-[#1557b0]/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#1557b0] dark:bg-blue-900/60 dark:text-blue-300">
+                                    <span className="rounded bg-[#1557b0]/15 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#1557b0] dark:bg-blue-900/60 dark:text-blue-300">
                                       Aspek {asp.code}
                                     </span>
                                     <span className="text-[12px] font-bold">
                                       {asp.name}
                                     </span>
-                                    <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                                      ({aspTotal} Indikator)
+                                    <span className="text-[10.5px] font-normal text-slate-500 dark:text-slate-400">
+                                      ({asp.aspTotal})
+                                    </span>
+                                    <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300 xl:hidden">
+                                      {asp.weight}%
                                     </span>
                                   </div>
                                 </td>
-                                <td className="border-r border-[#e1e8f0] px-2.5 py-2.5 text-center font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                                <td className="hidden border-r border-[#e1e8f0] px-2 py-2 text-center font-mono text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300 xl:table-cell">
                                   {asp.weight}%
                                 </td>
-                                <td className="border-r border-[#e1e8f0] px-3 py-2.5 text-[11px] text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                                  {aspDocs} berkas ({aspFilled}/{aspTotal}{" "}
-                                  terisi)
+                                <td className="border-r border-[#e1e8f0] px-2.5 py-2 text-[11px] text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                                  {asp.aspDocs} berkas ({asp.aspFilled}/
+                                  {asp.aspTotal})
                                 </td>
-                                <td className="border-r border-[#e1e8f0] px-3 py-2.5 text-center text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                                  {aspVerified}/{aspTotal} selesai
+                                <td className="border-r border-[#e1e8f0] px-2 py-2 text-center text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                                  {asp.aspVerified}/{asp.aspTotal} selesai
                                 </td>
-                                <td className="border-r border-[#e1e8f0] px-2.5 py-2.5 text-center font-mono text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-300">
-                                  {avgAspSelf}
+                                <td className="border-r border-[#e1e8f0] px-2.5 py-2 font-mono text-[10.5px] dark:border-slate-700">
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="text-slate-600 dark:text-slate-300">
+                                      Mandiri:{" "}
+                                      <strong>{asp.avgAspSelf}</strong>
+                                    </span>
+                                    <span className="font-semibold text-[#087f80] dark:text-teal-400">
+                                      BPS: {asp.avgAspBps}
+                                    </span>
+                                  </div>
                                 </td>
-                                <td className="border-r border-[#e1e8f0] px-3 py-2.5 font-mono text-[11px] font-semibold text-[#087f80] dark:border-slate-700 dark:text-teal-400">
-                                  Rata-rata: {avgAspBps}
-                                </td>
-                                <td className="px-4 py-2.5 text-right text-[11px] font-medium text-[#1557b0] dark:text-blue-400">
-                                  {isAspectExpanded
-                                    ? "Sembunyikan"
-                                    : "Tampilkan"}
+                                <td className="px-2.5 py-2 text-center text-[11px] font-medium text-[#1557b0] dark:text-blue-400">
+                                  {isAspectExpanded ? "Tutup" : "Buka"}
                                 </td>
                               </tr>
 
@@ -1508,25 +1558,28 @@ export function EpssWorkspaceClient({
                                       className="align-middle bg-white hover:bg-slate-50/90 dark:bg-slate-900 dark:hover:bg-slate-800/40"
                                     >
                                       {/* Kolom 1: Indikator dengan Konektor Pohon Bertingkat */}
-                                      <td className="border-r border-[#e1e8f0] py-3 pl-12 pr-4 dark:border-slate-800">
-                                        <div className="flex items-start gap-2.5">
+                                      <td className="border-r border-[#e1e8f0] py-2.5 pl-6 pr-3 dark:border-slate-800 xl:pl-8">
+                                        <div className="flex items-start gap-2">
                                           <span
-                                            className="mt-0.5 select-none font-mono text-[12px] text-slate-300 dark:text-slate-600"
+                                            className="mt-0.5 shrink-0 select-none font-mono text-[11px] text-slate-300 dark:text-slate-600"
                                             aria-hidden="true"
                                           >
                                             └─
                                           </span>
                                           <div className="min-w-0 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                              <span className="rounded bg-[#10345b]/10 px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#10345b] dark:bg-blue-950 dark:text-blue-300">
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                              <span className="rounded bg-[#10345b]/10 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#10345b] dark:bg-blue-950 dark:text-blue-300">
                                                 {ind.code}
                                               </span>
-                                              <span className="font-semibold text-[#142b45] dark:text-white">
+                                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400 xl:hidden">
+                                                {ind.totalWeight.toFixed(2)}%
+                                              </span>
+                                              <span className="break-words font-semibold text-[#142b45] dark:text-white">
                                                 {ind.name}
                                               </span>
                                             </div>
 
-                                            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                                            <div className="mt-1 flex flex-wrap items-center gap-2">
                                               <button
                                                 type="button"
                                                 data-epss-tour={
@@ -1540,7 +1593,7 @@ export function EpssWorkspaceClient({
                                                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#087f80] hover:underline dark:text-teal-400"
                                               >
                                                 <Info className="h-3 w-3" />
-                                                <span>Rubrik Level 1–5</span>
+                                                <span>Rubrik 1–5</span>
                                               </button>
 
                                               {canReview && (
@@ -1560,7 +1613,7 @@ export function EpssWorkspaceClient({
                                               {sub?.reviewerNotes && (
                                                 <span
                                                   title={sub.reviewerNotes}
-                                                  className="inline-flex max-w-[300px] items-center gap-1 truncate rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
+                                                  className="inline-flex max-w-full items-center gap-1 truncate rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
                                                 >
                                                   <MessageSquare className="h-2.5 w-2.5 shrink-0" />
                                                   <span className="truncate">
@@ -1573,7 +1626,7 @@ export function EpssWorkspaceClient({
                                                 !sub?.reviewerNotes && (
                                                   <span
                                                     title={sub.narrative}
-                                                    className="inline-flex max-w-[280px] items-center gap-1 truncate text-[11px] text-slate-500 dark:text-slate-400"
+                                                    className="inline-flex max-w-full items-center gap-1 truncate text-[11px] text-slate-500 dark:text-slate-400"
                                                   >
                                                     <FileText className="h-3 w-3 shrink-0 text-slate-400" />
                                                     <span className="truncate">
@@ -1596,7 +1649,7 @@ export function EpssWorkspaceClient({
                                                   return (
                                                     <div
                                                       key={ex.id}
-                                                      className="inline-flex items-center gap-1.5 rounded-[6px] border border-teal-200/80 bg-teal-50/60 px-2 py-0.5 text-[11px] dark:border-teal-900/60 dark:bg-teal-950/30"
+                                                      className="inline-flex max-w-full items-center gap-1.5 rounded-[6px] border border-teal-200/80 bg-teal-50/60 px-2 py-0.5 text-[10.5px] dark:border-teal-900/60 dark:bg-teal-950/30"
                                                       title={
                                                         ex.description ||
                                                         `Contoh file: ${ex.originalName} (${formatBytes(
@@ -1630,7 +1683,7 @@ export function EpssWorkspaceClient({
                                                                 "Contoh Bukti Dukung (Seluruh OPD)",
                                                             })
                                                           }
-                                                          className="max-w-[200px] truncate font-medium text-[#087f80] hover:underline dark:text-teal-300"
+                                                          className="min-w-0 truncate font-medium text-[#087f80] hover:underline dark:text-teal-300"
                                                         >
                                                           Contoh: {ex.title}
                                                         </button>
@@ -1640,7 +1693,7 @@ export function EpssWorkspaceClient({
                                                           download={
                                                             ex.originalName
                                                           }
-                                                          className="max-w-[200px] truncate font-medium text-[#087f80] hover:underline dark:text-teal-300"
+                                                          className="min-w-0 truncate font-medium text-[#087f80] hover:underline dark:text-teal-300"
                                                         >
                                                           Contoh: {ex.title}
                                                         </a>
@@ -1650,7 +1703,7 @@ export function EpssWorkspaceClient({
                                                         download={
                                                           ex.originalName
                                                         }
-                                                        className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                                        className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
                                                         title={`Unduh ${ex.originalName} (${formatBytes(
                                                           ex.fileSize
                                                         )})`}
@@ -1669,7 +1722,7 @@ export function EpssWorkspaceClient({
                                                               ex
                                                             )
                                                           }
-                                                          className="text-rose-400 hover:text-rose-600 disabled:opacity-40"
+                                                          className="shrink-0 text-rose-400 hover:text-rose-600 disabled:opacity-40"
                                                           title="Hapus contoh file"
                                                         >
                                                           <Trash2 className="h-3 w-3" />
@@ -1684,19 +1737,19 @@ export function EpssWorkspaceClient({
                                         </div>
                                       </td>
 
-                                      {/* Kolom 2: Bobot Indikator */}
-                                      <td className="border-r border-[#e1e8f0] px-2.5 py-3 text-center font-mono text-[11px] text-slate-500 dark:border-slate-800">
+                                      {/* Kolom 2: Bobot Indikator (xl+) */}
+                                      <td className="hidden border-r border-[#e1e8f0] px-2 py-2.5 text-center font-mono text-[11px] text-slate-500 dark:border-slate-800 xl:table-cell">
                                         {ind.totalWeight.toFixed(2)}%
                                       </td>
 
                                       {/* Kolom 3: Berkas Dokumen */}
-                                      <td className="border-r border-[#e1e8f0] px-3 py-3 dark:border-slate-800">
+                                      <td className="border-r border-[#e1e8f0] px-2.5 py-2.5 dark:border-slate-800">
                                         {docs.length > 0 ? (
                                           <div className="space-y-1">
                                             {docs.map((doc) => (
                                               <div
                                                 key={doc.id}
-                                                className="flex items-center justify-between gap-1.5 rounded-[6px] border border-[#e1e8f0] bg-[#f8fafc] px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
+                                                className="flex min-w-0 items-center justify-between gap-1 rounded-[6px] border border-[#e1e8f0] bg-[#f8fafc] px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
                                               >
                                                 <button
                                                   type="button"
@@ -1719,7 +1772,7 @@ export function EpssWorkspaceClient({
                                                       opdName: selectedOpd.name,
                                                     })
                                                   }
-                                                  className="flex min-w-0 items-center gap-1.5 text-left text-[11px] font-semibold text-[#1557b0] hover:underline dark:text-blue-400"
+                                                  className="flex min-w-0 flex-1 items-center gap-1 text-left text-[11px] font-semibold text-[#1557b0] hover:underline dark:text-blue-400"
                                                   title={`Pratinjau: ${doc.originalName}${
                                                     doc.uploadedByRole ===
                                                     "WALIDATA"
@@ -1735,8 +1788,11 @@ export function EpssWorkspaceClient({
                                                 <div className="flex shrink-0 items-center gap-1">
                                                   {doc.uploadedByRole ===
                                                     "WALIDATA" && (
-                                                    <span className="rounded bg-amber-100 px-1 py-0.5 text-[9.5px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
-                                                      Walidata
+                                                    <span
+                                                      title={`Diunggah oleh Walidata (${doc.uploadedByName || "Walidata"})`}
+                                                      className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                                    >
+                                                      WD
                                                     </span>
                                                   )}
                                                   <a
@@ -1761,36 +1817,43 @@ export function EpssWorkspaceClient({
                                       </td>
 
                                       {/* Kolom 4: Status Verifikasi */}
-                                      <td className="border-r border-[#e1e8f0] px-3 py-3 text-center dark:border-slate-800">
+                                      <td className="border-r border-[#e1e8f0] px-2 py-2.5 text-center dark:border-slate-800">
                                         {renderStatusBadge(sub?.status)}
                                       </td>
 
-                                      {/* Kolom 5: Mandiri OPD */}
-                                      <td className="border-r border-[#e1e8f0] px-2.5 py-3 text-center dark:border-slate-800">
-                                        {selfScore ? (
-                                          <span className="inline-block rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-[#142b45] dark:bg-slate-800 dark:text-white">
-                                            Lvl {selfScore}
-                                          </span>
-                                        ) : (
-                                          <span className="text-[11px] text-slate-400">
-                                            -
-                                          </span>
-                                        )}
-                                      </td>
-
-                                      {/* Kolom 6: Skor Akhir BPS */}
-                                      <td className="border-r border-[#e1e8f0] px-3 py-3 dark:border-slate-800">
+                                      {/* Kolom 5: Tingkat Kematangan (Mandiri OPD + Skor Akhir BPS) */}
+                                      <td className="border-r border-[#e1e8f0] px-2.5 py-2.5 dark:border-slate-800">
                                         <div className="flex flex-col gap-1.5">
+                                          <div className="flex items-center justify-between gap-1 text-[10.5px]">
+                                            <span className="text-slate-400">
+                                              Mandiri:
+                                            </span>
+                                            {selfScore ? (
+                                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#142b45] dark:bg-slate-800 dark:text-white">
+                                                Lvl {selfScore}
+                                              </span>
+                                            ) : (
+                                              <span className="text-slate-400">
+                                                -
+                                              </span>
+                                            )}
+                                          </div>
+
                                           {officialScore ? (
                                             <span
-                                              className={`inline-flex w-fit items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-bold ${
+                                              title={
+                                                MATURITY_LEVEL_LABELS[
+                                                  officialScore
+                                                ]?.name
+                                              }
+                                              className={`inline-flex max-w-full items-center gap-1 rounded border px-1.5 py-0.5 text-[10.5px] font-bold ${
                                                 MATURITY_LEVEL_LABELS[
                                                   officialScore
                                                 ]?.badgeClass || ""
                                               }`}
                                             >
-                                              <Award className="h-3 w-3" />
-                                              <span>
+                                              <Award className="h-3 w-3 shrink-0" />
+                                              <span className="truncate">
                                                 {
                                                   MATURITY_LEVEL_LABELS[
                                                     officialScore
@@ -1799,8 +1862,8 @@ export function EpssWorkspaceClient({
                                               </span>
                                             </span>
                                           ) : (
-                                            <span className="text-[11px] text-slate-400">
-                                              Belum dinilai
+                                            <span className="text-[10.5px] text-slate-400">
+                                              BPS: Belum dinilai
                                             </span>
                                           )}
 
@@ -1834,9 +1897,201 @@ export function EpssWorkspaceClient({
                                         </div>
                                       </td>
 
-                                      {/* Kolom 7: Aksi */}
-                                      <td className="whitespace-nowrap px-4 py-3 text-right">
-                                        <div className="inline-flex items-center justify-end gap-1.5">
+                                      {/* Kolom 6: Aksi (Selalu Terlihat Tanpa Scroll Samping) */}
+                                      <td className="px-2 py-2.5">
+                                        <div className="flex flex-col items-stretch gap-1.5">
+                                          {canUpload && (
+                                            <button
+                                              type="button"
+                                              data-epss-tour={
+                                                ind.id === firstIndicator?.id
+                                                  ? "epss-first-upload"
+                                                  : undefined
+                                              }
+                                              onClick={() =>
+                                                openUploadModal(ind)
+                                              }
+                                              className={`inline-flex items-center justify-center gap-1 rounded-[6px] px-2 py-1.5 text-[11px] font-semibold transition ${
+                                                docs.length > 0
+                                                  ? "border border-[#e1e8f0] bg-white text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                                  : "bg-[#10345b] text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+                                              }`}
+                                            >
+                                              <Upload className="h-3 w-3 shrink-0" />
+                                              <span>
+                                                {docs.length > 0
+                                                  ? "Ubah"
+                                                  : "Unggah"}
+                                              </span>
+                                            </button>
+                                          )}
+
+                                          {canReview && (
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                openReviewModal(ind)
+                                              }
+                                              className="inline-flex items-center justify-center gap-1 rounded-[6px] bg-[#087f80] px-2 py-1.5 text-[11px] font-semibold text-white hover:bg-[#066667]"
+                                            >
+                                              <MessageSquare className="h-3 w-3 shrink-0" />
+                                              <span>Nilai</span>
+                                            </button>
+                                          )}
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                            </React.Fragment>
+                          );
+                        })}
+                    </React.Fragment>
+                  );
+                }
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Tampilan Responsif Tablet & Mobile (< 1024px): Kartu Bertingkat Tanpa Scroll Samping */}
+        <div className="divide-y divide-[#e1e8f0] dark:divide-slate-800 lg:hidden">
+          {filteredDomainTree.map(
+            ({
+              dom,
+              filteredAspects,
+              allDomInds,
+              domFilledCount,
+              domVerifiedCount,
+              domDocsCount,
+              avgDomSelf,
+              avgDomBps,
+            }) => {
+              const isDomainExpanded = expandedDomains[dom.code] ?? true;
+
+              return (
+                <div key={dom.id}>
+                  {/* Header Domain */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedDomains((prev) => ({
+                        ...prev,
+                        [dom.code]: !isDomainExpanded,
+                      }))
+                    }
+                    className="flex w-full items-start justify-between gap-2 bg-[#10345b]/95 px-3.5 py-3 text-left text-white transition hover:bg-[#10345b] dark:bg-slate-800"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isDomainExpanded ? (
+                          <ChevronDown className="h-4 w-4 shrink-0 text-[#90dfd7]" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-[#90dfd7]" />
+                        )}
+                        <span className="rounded bg-[#087f80] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                          DOMAIN {dom.code}
+                        </span>
+                        <span className="text-[12.5px] font-bold">
+                          {dom.name}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 pl-5 text-[11px] text-[#acc5df]">
+                        <span>Bobot {dom.weight}%</span>
+                        <span>
+                          {domDocsCount} berkas ({domFilledCount}/
+                          {allDomInds.length})
+                        </span>
+                        <span>
+                          {domVerifiedCount}/{allDomInds.length} verif.
+                        </span>
+                        <span>
+                          Mandiri: <strong className="text-white">{avgDomSelf}</strong> ·{" "}
+                          <strong className="text-[#90dfd7]">BPS: {avgDomBps}</strong>
+                        </span>
+                      </div>
+                    </div>
+                    <span className="shrink-0 pt-0.5 text-[11px] font-medium text-[#acc5df]">
+                      {isDomainExpanded ? "Tutup ▴" : "Buka ▾"}
+                    </span>
+                  </button>
+
+                  {isDomainExpanded && (
+                    <div className="divide-y divide-[#e1e8f0] dark:divide-slate-800">
+                      {filteredAspects.map((asp) => {
+                        const isAspectExpanded =
+                          expandedAspects[asp.id] ?? true;
+
+                        return (
+                          <div key={asp.id}>
+                            {/* Header Aspek */}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedAspects((prev) => ({
+                                  ...prev,
+                                  [asp.id]: !isAspectExpanded,
+                                }))
+                              }
+                              className="flex w-full items-center justify-between gap-2 bg-[#ebf3ff]/75 px-3.5 py-2.5 text-left text-[#10345b] transition hover:bg-[#dbeafe]/80 dark:bg-slate-800/70 dark:text-blue-200"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {isAspectExpanded ? (
+                                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#1557b0] dark:text-blue-400" />
+                                  ) : (
+                                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#1557b0] dark:text-blue-400" />
+                                  )}
+                                  <span className="rounded bg-[#1557b0]/15 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#1557b0] dark:bg-blue-900/60 dark:text-blue-300">
+                                    Aspek {asp.code}
+                                  </span>
+                                  <span className="text-[12px] font-bold">
+                                    {asp.name}
+                                  </span>
+                                </div>
+                                <p className="mt-0.5 pl-5 text-[11px] text-slate-500 dark:text-slate-400">
+                                  {asp.aspDocs} berkas · {asp.aspVerified}/
+                                  {asp.aspTotal} selesai · Mandiri{" "}
+                                  {asp.avgAspSelf} · BPS {asp.avgAspBps}
+                                </p>
+                              </div>
+                              <span className="shrink-0 text-[11px] font-medium text-[#1557b0] dark:text-blue-400">
+                                {isAspectExpanded ? "Tutup" : "Buka"}
+                              </span>
+                            </button>
+
+                            {/* Daftar Indikator */}
+                            {isAspectExpanded && (
+                              <div className="divide-y divide-[#e1e8f0] bg-white dark:divide-slate-800 dark:bg-slate-900">
+                                {asp.indicators.map((ind) => {
+                                  const sub = ind.submission;
+                                  const docs = sub?.documents || [];
+                                  const officialScore = sub?.maturityScore;
+                                  const selfScore = sub?.selfScore;
+
+                                  return (
+                                    <div
+                                      key={ind.id}
+                                      className="space-y-2.5 px-3.5 py-3"
+                                    >
+                                      {/* Baris Atas: Kode + Nama Indikator + Aksi Langsung Terlihat */}
+                                      <div className="flex items-start justify-between gap-2.5">
+                                        <div className="min-w-0 flex-1">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="rounded bg-[#10345b]/10 px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#10345b] dark:bg-blue-950 dark:text-blue-300">
+                                              {ind.code}
+                                            </span>
+                                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                              {ind.totalWeight.toFixed(2)}%
+                                            </span>
+                                            {renderStatusBadge(sub?.status)}
+                                          </div>
+                                          <p className="mt-1 text-[13px] font-semibold text-[#142b45] dark:text-white">
+                                            {ind.name}
+                                          </p>
+                                        </div>
+
+                                        <div className="flex shrink-0 items-center gap-1.5">
                                           {canUpload && (
                                             <button
                                               type="button"
@@ -1876,18 +2131,258 @@ export function EpssWorkspaceClient({
                                             </button>
                                           )}
                                         </div>
-                                      </td>
-                                    </tr>
+                                      </div>
+
+                                      {/* Tautan Rubrik, Contoh File & Catatan */}
+                                      <div className="flex flex-wrap items-center gap-2.5">
+                                        <button
+                                          type="button"
+                                          data-epss-tour={
+                                            ind.id === firstIndicator?.id
+                                              ? "epss-first-rubric"
+                                              : undefined
+                                          }
+                                          onClick={() =>
+                                            setRubricModalIndicator(ind)
+                                          }
+                                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#087f80] hover:underline dark:text-teal-400"
+                                        >
+                                          <Info className="h-3 w-3" />
+                                          <span>Rubrik Level 1–5</span>
+                                        </button>
+
+                                        {canReview && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              openIndicatorExampleModal(ind)
+                                            }
+                                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1557b0] hover:underline dark:text-blue-400"
+                                          >
+                                            <Plus className="h-3 w-3" />
+                                            <span>Contoh File</span>
+                                          </button>
+                                        )}
+
+                                        {sub?.reviewerNotes && (
+                                          <span
+                                            title={sub.reviewerNotes}
+                                            className="inline-flex max-w-full items-center gap-1 truncate rounded border border-teal-200 bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800 dark:border-teal-800 dark:bg-teal-950/50 dark:text-teal-300"
+                                          >
+                                            <MessageSquare className="h-2.5 w-2.5 shrink-0" />
+                                            <span className="truncate">
+                                              Pembina: {sub.reviewerNotes}
+                                            </span>
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      {ind.examples.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          {ind.examples.map((ex) => {
+                                            const isPdf =
+                                              ex.mimeType ===
+                                                "application/pdf" ||
+                                              ex.originalName
+                                                .toLowerCase()
+                                                .endsWith(".pdf");
+                                            return (
+                                              <div
+                                                key={ex.id}
+                                                className="inline-flex max-w-full items-center gap-1.5 rounded-[6px] border border-teal-200/80 bg-teal-50/60 px-2 py-0.5 text-[11px] dark:border-teal-900/60 dark:bg-teal-950/30"
+                                              >
+                                                <BookOpen className="h-3 w-3 shrink-0 text-[#087f80] dark:text-teal-400" />
+                                                {isPdf ? (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      setPreviewDoc({
+                                                        id: ex.id,
+                                                        originalName:
+                                                          ex.originalName,
+                                                        filePath: ex.filePath,
+                                                        mimeType: ex.mimeType,
+                                                        fileSize: ex.fileSize,
+                                                        targetLevel: 0,
+                                                        pageNumber: null,
+                                                        description:
+                                                          ex.description,
+                                                        indicatorCode: ind.code,
+                                                        indicatorName: `Contoh: ${ex.title}`,
+                                                        opdName:
+                                                          "Contoh Bukti Dukung (Seluruh OPD)",
+                                                      })
+                                                    }
+                                                    className="min-w-0 truncate font-medium text-[#087f80] hover:underline dark:text-teal-300"
+                                                  >
+                                                    Contoh: {ex.title}
+                                                  </button>
+                                                ) : (
+                                                  <a
+                                                    href={ex.filePath}
+                                                    download={ex.originalName}
+                                                    className="min-w-0 truncate font-medium text-[#087f80] hover:underline dark:text-teal-300"
+                                                  >
+                                                    Contoh: {ex.title}
+                                                  </a>
+                                                )}
+                                                <a
+                                                  href={ex.filePath}
+                                                  download={ex.originalName}
+                                                  className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                                >
+                                                  <Download className="h-3 w-3" />
+                                                </a>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+
+                                      {/* Grid Ringkas: Berkas Dokumen & Tingkat Kematangan */}
+                                      <div className="grid grid-cols-1 gap-2 rounded-[8px] border border-slate-100 bg-slate-50/70 p-2.5 sm:grid-cols-2 dark:border-slate-800 dark:bg-slate-800/40">
+                                        <div className="min-w-0 space-y-1">
+                                          <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
+                                            Berkas Dokumen
+                                          </p>
+                                          {docs.length > 0 ? (
+                                            docs.map((doc) => (
+                                              <div
+                                                key={doc.id}
+                                                className="flex min-w-0 items-center justify-between gap-1.5 rounded-[6px] border border-[#e1e8f0] bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-800"
+                                              >
+                                                <button
+                                                  type="button"
+                                                  onClick={() =>
+                                                    setPreviewDoc({
+                                                      id: doc.id,
+                                                      originalName:
+                                                        doc.originalName,
+                                                      filePath: doc.filePath,
+                                                      mimeType: doc.mimeType,
+                                                      fileSize: doc.fileSize,
+                                                      targetLevel:
+                                                        doc.targetLevel,
+                                                      pageNumber:
+                                                        doc.pageNumber,
+                                                      description:
+                                                        doc.description,
+                                                      indicatorCode: ind.code,
+                                                      indicatorName: ind.name,
+                                                      opdName: selectedOpd.name,
+                                                    })
+                                                  }
+                                                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] font-semibold text-[#1557b0] hover:underline dark:text-blue-400"
+                                                >
+                                                  <Eye className="h-3 w-3 shrink-0" />
+                                                  <span className="truncate">
+                                                    {doc.originalName}
+                                                  </span>
+                                                </button>
+                                                <div className="flex shrink-0 items-center gap-1">
+                                                  {doc.uploadedByRole ===
+                                                    "WALIDATA" && (
+                                                    <span className="rounded bg-amber-100 px-1 py-0.5 text-[9.5px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                                                      Walidata
+                                                    </span>
+                                                  )}
+                                                  <a
+                                                    href={doc.filePath}
+                                                    download={doc.originalName}
+                                                    className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                                                  >
+                                                    <Download className="h-3 w-3" />
+                                                  </a>
+                                                </div>
+                                              </div>
+                                            ))
+                                          ) : (
+                                            <p className="text-[11px] text-slate-400">
+                                              Belum ada berkas
+                                            </p>
+                                          )}
+                                        </div>
+
+                                        <div className="space-y-1.5">
+                                          <p className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
+                                            Tingkat Kematangan
+                                          </p>
+                                          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                                            <span className="text-slate-500 dark:text-slate-400">
+                                              Mandiri:{" "}
+                                              <strong className="font-mono text-[#142b45] dark:text-white">
+                                                {selfScore
+                                                  ? `Lvl ${selfScore}`
+                                                  : "-"}
+                                              </strong>
+                                            </span>
+                                            {officialScore ? (
+                                              <span
+                                                className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10.5px] font-bold ${
+                                                  MATURITY_LEVEL_LABELS[
+                                                    officialScore
+                                                  ]?.badgeClass || ""
+                                                }`}
+                                              >
+                                                <Award className="h-3 w-3" />
+                                                <span>
+                                                  {
+                                                    MATURITY_LEVEL_LABELS[
+                                                      officialScore
+                                                    ]?.name
+                                                  }
+                                                </span>
+                                              </span>
+                                            ) : (
+                                              <span className="text-slate-400">
+                                                BPS: Belum dinilai
+                                              </span>
+                                            )}
+                                          </div>
+
+                                          {canReview && (
+                                            <div className="flex items-center gap-1">
+                                              {[1, 2, 3, 4, 5].map((lvl) => (
+                                                <button
+                                                  key={lvl}
+                                                  type="button"
+                                                  disabled={
+                                                    inlineSavingId === ind.id
+                                                  }
+                                                  onClick={() =>
+                                                    handleInlineQuickScore(
+                                                      ind.id,
+                                                      lvl
+                                                    )
+                                                  }
+                                                  className={`h-6 w-6 rounded text-[11px] font-bold transition ${
+                                                    officialScore === lvl
+                                                      ? "bg-[#087f80] text-white"
+                                                      : "border border-[#e1e8f0] bg-white text-slate-600 hover:border-[#087f80] hover:text-[#087f80] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                                  }`}
+                                                  title={`Tetapkan Skor BPS Level ${lvl}`}
+                                                >
+                                                  {lvl}
+                                                </button>
+                                              ))}
+                                            </div>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
                                   );
                                 })}
-                            </React.Fragment>
-                          );
-                        })}
-                    </React.Fragment>
-                  );
-                })}
-            </tbody>
-          </table>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+          )}
         </div>
       </div>
 

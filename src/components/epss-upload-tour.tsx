@@ -261,6 +261,19 @@ export function EpssUploadTour({
       "(prefers-reduced-motion: reduce)"
     ).matches;
 
+    const findVisibleTarget = (targetId: string): HTMLElement | null => {
+      const nodes = document.querySelectorAll<HTMLElement>(
+        `[data-epss-tour="${targetId}"]`
+      );
+      for (const node of nodes) {
+        const r = node.getBoundingClientRect();
+        if (r.width > 4 && r.height > 4) {
+          return node;
+        }
+      }
+      return null;
+    };
+
     function updateLayout(instant: boolean) {
       const card = cardRef.current;
       const cutout = spotlightCutoutRef.current;
@@ -275,14 +288,9 @@ export function EpssUploadTour({
       const margin = 16;
 
       let targetRect: DOMRect | null = null;
-      const el = document.querySelector<HTMLElement>(
-        `[data-epss-tour="${currentStep.targetId}"]`
-      );
+      const el = findVisibleTarget(currentStep.targetId);
       if (el) {
-        const r = el.getBoundingClientRect();
-        if (r.width > 4 && r.height > 4) {
-          targetRect = r;
-        }
+        targetRect = el.getBoundingClientRect();
       }
 
       const dur = instant || prefersReducedMotion ? 0 : 0.42;
@@ -406,9 +414,7 @@ export function EpssUploadTour({
     let scrollTimer: number | null = null;
     const initDelay = currentStep.modalStep ? 90 : 30;
     const mountTimer = window.setTimeout(() => {
-      const el = document.querySelector<HTMLElement>(
-        `[data-epss-tour="${currentStep.targetId}"]`
-      );
+      const el = findVisibleTarget(currentStep.targetId);
       if (el) {
         const r = el.getBoundingClientRect();
         if (r.top < 72 || r.bottom > window.innerHeight - 60) {
