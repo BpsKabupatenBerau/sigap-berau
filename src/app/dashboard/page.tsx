@@ -9,6 +9,10 @@ import {
   calculateWeightedIps,
   ScoreableSubmission,
 } from "@/lib/epss-scoring";
+import {
+  getEpssPeriodsWithDefaults,
+  resolveDefaultEpssYear,
+} from "@/lib/epss-periods";
 import { redirect } from "next/navigation";
 
 export default async function DashboardOverviewPage({
@@ -22,28 +26,33 @@ export default async function DashboardOverviewPage({
   }
 
   const resolvedParams = await searchParams;
-  const selectedYear = Number(resolvedParams.year || 2026);
   const { effectiveUser } = session;
 
-  const [periods, opds, allIndicators, submissions, schedules] =
-    await Promise.all([
-      prisma.epssPeriod.findMany({ orderBy: { year: "desc" } }),
-      prisma.opd.findMany({ orderBy: { code: "asc" } }),
-      prisma.epssIndicator.findMany({
-        select: { id: true, totalWeight: true },
-      }),
-      prisma.epssSubmission.findMany({
-        where: { periodYear: selectedYear },
-        include: {
-          indicator: true,
-          documents: true,
-        },
-      }),
-      prisma.coachingSchedule.findMany({
-        orderBy: { date: "asc" },
-        include: { opd: true },
-      }),
-    ]);
+  const periods = await getEpssPeriodsWithDefaults();
+  const parsedParamYear = resolvedParams.year
+    ? Number(resolvedParams.year)
+    : Number.NaN;
+  const selectedYear = Number.isInteger(parsedParamYear)
+    ? parsedParamYear
+    : resolveDefaultEpssYear(periods);
+
+  const [opds, allIndicators, submissions, schedules] = await Promise.all([
+    prisma.opd.findMany({ orderBy: { code: "asc" } }),
+    prisma.epssIndicator.findMany({
+      select: { id: true, totalWeight: true },
+    }),
+    prisma.epssSubmission.findMany({
+      where: { periodYear: selectedYear },
+      include: {
+        indicator: true,
+        documents: true,
+      },
+    }),
+    prisma.coachingSchedule.findMany({
+      orderBy: { date: "asc" },
+      include: { opd: true },
+    }),
+  ]);
 
   const totalIndicators = allIndicators.length;
 
@@ -132,20 +141,41 @@ export default async function DashboardOverviewPage({
           Beranda
         </h1>
 
-        <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900">
-          {periods.map((p) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900">
+            {periods.map((p) => (
+              <Link
+                key={p.year}
+                href={`/dashboard?year=${p.year}`}
+                title={p.isActive ? `Periode Aktif · ${p.label}` : p.label}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-[12.5px] font-medium transition ${
+                  p.year === selectedYear
+                    ? "bg-[#10345b] text-white dark:bg-[#1557b0]"
+                    : "text-slate-600 hover:text-[#142b45] dark:text-slate-400 dark:hover:text-white"
+                }`}
+              >
+                {p.isActive && (
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      p.year === selectedYear
+                        ? "bg-emerald-300"
+                        : "bg-emerald-500"
+                    }`}
+                  />
+                )}
+                <span>{p.year}</span>
+              </Link>
+            ))}
+          </div>
+
+          {session.realUser.role === "SUPERADMIN" && (
             <Link
-              key={p.year}
-              href={`/dashboard?year=${p.year}`}
-              className={`rounded-md px-3 py-1 text-[12.5px] font-medium transition ${
-                p.year === selectedYear
-                  ? "bg-[#10345b] text-white dark:bg-[#1557b0]"
-                  : "text-slate-600 hover:text-[#142b45] dark:text-slate-400 dark:hover:text-white"
-              }`}
+              href="/dashboard/users?tab=periods"
+              className="inline-flex h-[32px] items-center rounded-lg border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-[#142b45] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              {p.year}
+              Atur Periode
             </Link>
-          ))}
+          )}
         </div>
       </div>
 

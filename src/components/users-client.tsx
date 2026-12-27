@@ -22,6 +22,7 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  Calendar,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -65,9 +66,24 @@ export interface ManagedOpdItem {
   };
 }
 
+export interface ManagedPeriodItem {
+  id: string;
+  year: number;
+  label: string;
+  stage: string;
+  status: string;
+  isActive: boolean;
+  startDate: string;
+  endDate: string;
+  description: string | null;
+  submissionCount: number;
+}
+
 export function UsersClient({
   users,
   opds,
+  periods,
+  initialTab = "users",
   initialRegistrationMode,
   realUserId,
   activeEffectiveUserId,
@@ -75,6 +91,8 @@ export function UsersClient({
 }: {
   users: ManagedUserItem[];
   opds: ManagedOpdItem[];
+  periods: ManagedPeriodItem[];
+  initialTab?: "users" | "pending" | "opds" | "periods";
   initialRegistrationMode: RegistrationMode;
   realUserId: string;
   activeEffectiveUserId: string;
@@ -82,8 +100,12 @@ export function UsersClient({
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = React.useState<
-    "users" | "pending" | "opds"
-  >("users");
+    "users" | "pending" | "opds" | "periods"
+  >(initialTab);
+
+  React.useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [registrationMode, setRegistrationMode] =
     React.useState<RegistrationMode>(initialRegistrationMode);
   const [updatingMode, setUpdatingMode] = React.useState(false);
@@ -160,6 +182,165 @@ export function UsersClient({
   const [deleteUsersError, setDeleteUsersError] = React.useState<string | null>(
     null
   );
+
+  // EPSS Period management state
+  const [showPeriodModal, setShowPeriodModal] = React.useState(false);
+  const [editingPeriodId, setEditingPeriodId] = React.useState<string | null>(
+    null
+  );
+  const [periodFormYear, setPeriodFormYear] = React.useState("");
+  const [periodFormLabel, setPeriodFormLabel] = React.useState("");
+  const [periodFormStage, setPeriodFormStage] = React.useState("");
+  const [periodFormStatus, setPeriodFormStatus] = React.useState("PERSIAPAN");
+  const [periodFormStartDate, setPeriodFormStartDate] = React.useState("");
+  const [periodFormEndDate, setPeriodFormEndDate] = React.useState("");
+  const [periodFormIsActive, setPeriodFormIsActive] = React.useState(false);
+  const [savingPeriod, setSavingPeriod] = React.useState(false);
+  const [activatingPeriodId, setActivatingPeriodId] = React.useState<
+    string | null
+  >(null);
+  const [deletingPeriodId, setDeletingPeriodId] = React.useState<string | null>(
+    null
+  );
+  const [periodFeedback, setPeriodFeedback] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const activePeriod = React.useMemo(
+    () => periods.find((p) => p.isActive) || null,
+    [periods]
+  );
+
+  function openCreatePeriodModal() {
+    const maxYear =
+      periods.length > 0 ? Math.max(...periods.map((p) => p.year)) : 2026;
+    const nextYear = maxYear + 1;
+    setEditingPeriodId(null);
+    setPeriodFormYear(String(nextYear));
+    setPeriodFormLabel(`EPSS ${nextYear} — Penilaian Mandiri & Bukti Dukung`);
+    setPeriodFormStage("Tahap Persiapan & Unggah Bukti Dukung");
+    setPeriodFormStatus("PERSIAPAN");
+    setPeriodFormStartDate(`${nextYear}-01-15`);
+    setPeriodFormEndDate(`${nextYear}-11-30`);
+    setPeriodFormIsActive(false);
+    setPeriodFeedback(null);
+    setShowPeriodModal(true);
+  }
+
+  function openEditPeriodModal(period: ManagedPeriodItem) {
+    setEditingPeriodId(period.id);
+    setPeriodFormYear(String(period.year));
+    setPeriodFormLabel(period.label);
+    setPeriodFormStage(period.stage);
+    setPeriodFormStatus(period.status);
+    setPeriodFormStartDate(period.startDate.slice(0, 10));
+    setPeriodFormEndDate(period.endDate.slice(0, 10));
+    setPeriodFormIsActive(period.isActive);
+    setPeriodFeedback(null);
+    setShowPeriodModal(true);
+  }
+
+  async function handleSavePeriod(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPeriod(true);
+    setPeriodFeedback(null);
+    try {
+      const res = await fetch("/api/epss/periods", {
+        method: editingPeriodId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editingPeriodId || undefined,
+          year: Number(periodFormYear),
+          label: periodFormLabel,
+          stage: periodFormStage,
+          status: periodFormStatus,
+          startDate: periodFormStartDate,
+          endDate: periodFormEndDate,
+          isActive: periodFormIsActive,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPeriodFeedback({
+          type: "error",
+          text: data.error || "Gagal menyimpan periode EPSS.",
+        });
+        return;
+      }
+      setShowPeriodModal(false);
+      setPeriodFeedback({
+        type: "success",
+        text: data.message || "Periode EPSS berhasil disimpan.",
+      });
+      router.refresh();
+    } catch {
+      setPeriodFeedback({
+        type: "error",
+        text: "Gagal menghubungi server.",
+      });
+    } finally {
+      setSavingPeriod(false);
+    }
+  }
+
+  async function handleSetActivePeriod(period: ManagedPeriodItem) {
+    setActivatingPeriodId(period.id);
+    setPeriodFeedback(null);
+    try {
+      const res = await fetch("/api/epss/periods", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: period.id,
+          action: "SET_ACTIVE",
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPeriodFeedback({
+          type: "error",
+          text: data.error || "Gagal mengaktifkan periode EPSS.",
+        });
+        return;
+      }
+      setPeriodFeedback({
+        type: "success",
+        text:
+          data.message || `Periode ${period.year} ditetapkan sebagai aktif.`,
+      });
+      router.refresh();
+    } finally {
+      setActivatingPeriodId(null);
+    }
+  }
+
+  async function handleDeletePeriod(period: ManagedPeriodItem) {
+    if (!window.confirm(`Hapus Periode EPSS ${period.year}?`)) return;
+    setDeletingPeriodId(period.id);
+    setPeriodFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/epss/periods?id=${encodeURIComponent(period.id)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPeriodFeedback({
+          type: "error",
+          text: data.error || "Gagal menghapus periode EPSS.",
+        });
+        return;
+      }
+      setPeriodFeedback({
+        type: "success",
+        text: data.message || `Periode ${period.year} berhasil dihapus.`,
+      });
+      router.refresh();
+    } finally {
+      setDeletingPeriodId(null);
+    }
+  }
 
   // Create form state
   const [name, setName] = React.useState("");
@@ -795,6 +976,17 @@ export function UsersClient({
             >
               Daftar OPD ({opds.length})
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("periods")}
+              className={`inline-flex items-center gap-1.5 rounded-[6px] px-3 py-1 text-[12.5px] font-medium transition ${
+                activeTab === "periods"
+                  ? "bg-[#10345b] text-white dark:bg-[#1557b0]"
+                  : "text-slate-600 hover:text-[#142b45] dark:text-slate-400 dark:hover:text-white"
+              }`}
+            >
+              <span>Periode EPSS ({periods.length})</span>
+            </button>
           </div>
         </div>
 
@@ -839,7 +1031,7 @@ export function UsersClient({
                 </span>
               </button>
             )
-          ) : (
+          ) : activeTab === "opds" ? (
             <>
               <button
                 type="button"
@@ -863,12 +1055,23 @@ export function UsersClient({
                 <span>Tambah OPD</span>
               </button>
             </>
+          ) : (
+            <button
+              type="button"
+              onClick={openCreatePeriodModal}
+              className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] bg-[#10345b] px-3.5 text-[12.5px] font-semibold text-white hover:bg-[#142b45] dark:bg-[#1557b0]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Tambah Periode</span>
+            </button>
           )}
         </div>
       </div>
 
-      {/* Pengaturan Mode Pendaftaran Akun Baru */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+      {activeTab !== "periods" && (
+        <>
+          {/* Pengaturan Mode Pendaftaran Akun Baru */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-[#142b45] dark:text-white">
             Pendaftaran Akun Baru
@@ -981,6 +1184,8 @@ export function UsersClient({
           </p>
         </div>
       </div>
+        </>
+      )}
 
       {activeTab === "pending" ? (
         /* Tab Antrean Konfirmasi Pendaftar Baru */
@@ -1096,6 +1301,181 @@ export function UsersClient({
               </table>
             </div>
           )}
+        </div>
+      ) : activeTab === "periods" ? (
+        /* Tab Pengaturan & Status Periode EPSS */
+        <div className="space-y-4">
+          {/* Banner Periode Aktif Saat Ini */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-emerald-200/80 bg-emerald-50/60 px-4 py-3.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                <Calendar className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[12px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                    Periode Aktif Saat Ini
+                  </span>
+                  {activePeriod && (
+                    <Badge variant="success">Tahun {activePeriod.year}</Badge>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[14px] font-semibold text-[#142b45] dark:text-white">
+                  {activePeriod
+                    ? activePeriod.label
+                    : "Belum ada periode yang ditandai aktif."}
+                </p>
+                {activePeriod && (
+                  <p className="text-[12px] text-slate-600 dark:text-slate-300">
+                    {activePeriod.stage} · {formatDateId(activePeriod.startDate)}{" "}
+                    – {formatDateId(activePeriod.endDate)} · Menjadi periode
+                    bawaan di Beranda & Penilaian EPSS.
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {periodFeedback && (
+            <div
+              className={`flex items-center justify-between gap-2 rounded-[10px] border px-4 py-2.5 text-[12.5px] font-medium ${
+                periodFeedback.type === "success"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                  : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {periodFeedback.type === "success" ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                )}
+                <span>{periodFeedback.text}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setPeriodFeedback(null)}
+                className="rounded p-0.5 opacity-70 hover:opacity-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Tabel Daftar Periode EPSS */}
+          <div className="overflow-hidden rounded-[12px] border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50/70 text-[11.5px] font-medium text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                    <th className="px-5 py-3">Tahun</th>
+                    <th className="px-4 py-3">Label & Tahapan</th>
+                    <th className="px-4 py-3">Rentang Jadwal</th>
+                    <th className="px-4 py-3 text-center">Isian EPSS</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-5 py-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {periods.map((period) => (
+                    <tr
+                      key={period.id}
+                      className={
+                        period.isActive
+                          ? "bg-emerald-50/30 dark:bg-emerald-950/15"
+                          : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                      }
+                    >
+                      <td className="whitespace-nowrap px-5 py-3.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[15px] font-bold text-[#10345b] dark:text-blue-300">
+                            {period.year}
+                          </span>
+                          {period.isActive && (
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                              Aktif
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <p className="font-semibold text-[#142b45] dark:text-white">
+                          {period.label}
+                        </p>
+                        <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                          {period.stage}
+                        </p>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-[12px] text-slate-600 dark:text-slate-300">
+                        {formatDateId(period.startDate)} –{" "}
+                        {formatDateId(period.endDate)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-center font-mono text-[12.5px] font-semibold text-[#142b45] dark:text-slate-200">
+                        {period.submissionCount}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        {period.isActive || period.status === "AKTIF" ? (
+                          <Badge variant="success">Aktif</Badge>
+                        ) : period.status === "PERSIAPAN" ? (
+                          <Badge variant="warning">Persiapan</Badge>
+                        ) : (
+                          <Badge variant="secondary">Selesai</Badge>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {!period.isActive && (
+                            <button
+                              type="button"
+                              disabled={activatingPeriodId === period.id}
+                              onClick={() => handleSetActivePeriod(period)}
+                              className="inline-flex h-[32px] items-center gap-1 rounded-[7px] bg-[#087f80] px-2.5 text-[12px] font-semibold text-white transition hover:bg-[#066667] disabled:opacity-50"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                              <span>
+                                {activatingPeriodId === period.id
+                                  ? "Mengaktifkan..."
+                                  : "Jadikan Aktif"}
+                              </span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => openEditPeriodModal(period)}
+                            className="inline-flex h-[32px] items-center gap-1 rounded-[7px] border border-slate-200 bg-white px-2.5 text-[12px] font-medium text-[#142b45] hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>Ubah</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={
+                              period.isActive ||
+                              period.submissionCount > 0 ||
+                              deletingPeriodId === period.id
+                            }
+                            onClick={() => handleDeletePeriod(period)}
+                            title={
+                              period.isActive
+                                ? "Periode aktif tidak dapat dihapus"
+                                : period.submissionCount > 0
+                                ? `Tidak dapat dihapus karena terdapat ${period.submissionCount} isian EPSS`
+                                : `Hapus periode ${period.year}`
+                            }
+                            className="inline-flex h-[32px] w-[32px] items-center justify-center rounded-[7px] border border-rose-200 bg-rose-50/70 text-rose-600 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-900/50 dark:bg-rose-950/40 dark:text-rose-300"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       ) : activeTab === "opds" ? (
         /* Tab Daftar & Pengaturan Nama OPD */
@@ -2211,6 +2591,175 @@ export function UsersClient({
                   className="h-[40px] rounded-[8px] bg-[#10345b] px-5 font-semibold text-white hover:bg-[#142b45]"
                 >
                   {submitting ? "Menyimpan..." : "Buat Akun"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Tambah / Ubah Periode EPSS */}
+      {showPeriodModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4"
+          onClick={() => setShowPeriodModal(false)}
+        >
+          <div
+            className="my-8 w-full max-w-lg rounded-[12px] border border-[#e1e8f0] bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3.5 dark:border-slate-800">
+              <h3 className="text-[16px] font-semibold text-[#142b45] dark:text-white">
+                {editingPeriodId
+                  ? `Ubah Periode EPSS ${periodFormYear}`
+                  : "Tambah Periode EPSS Baru"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowPeriodModal(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {periodFeedback && periodFeedback.type === "error" && (
+              <div className="mt-3 rounded-[8px] border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] font-medium text-rose-700">
+                {periodFeedback.text}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSavePeriod}
+              className="mt-4 space-y-3.5 text-[13px]"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#142b45] dark:text-white">
+                    Tahun Periode
+                  </label>
+                  <input
+                    type="number"
+                    min={2020}
+                    max={2100}
+                    required
+                    disabled={Boolean(editingPeriodId)}
+                    value={periodFormYear}
+                    onChange={(e) => setPeriodFormYear(e.target.value)}
+                    placeholder="2028"
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] px-3 disabled:bg-slate-100 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#142b45] dark:text-white">
+                    Status Periode
+                  </label>
+                  <div className="mt-1">
+                    <SearchableSelect
+                      ariaLabel="Pilih status periode EPSS"
+                      value={periodFormIsActive ? "AKTIF" : periodFormStatus}
+                      onChange={(val) => setPeriodFormStatus(val)}
+                      disabled={periodFormIsActive}
+                      searchPlaceholder="Cari status..."
+                      triggerClassName="h-[38px] px-3 text-[13px]"
+                      options={[
+                        { value: "AKTIF", label: "Aktif" },
+                        { value: "PERSIAPAN", label: "Persiapan" },
+                        { value: "SELESAI", label: "Selesai (Arsip)" },
+                      ]}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-semibold text-[#142b45] dark:text-white">
+                  Label Periode
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={periodFormLabel}
+                  onChange={(e) => setPeriodFormLabel(e.target.value)}
+                  placeholder="EPSS 2027 — Penilaian Mandiri & Bukti Dukung"
+                  className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] px-3 dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[12px] font-semibold text-[#142b45] dark:text-white">
+                  Tahapan Berjalan
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={periodFormStage}
+                  onChange={(e) => setPeriodFormStage(e.target.value)}
+                  placeholder="Tahap Penilaian Mandiri & Pemeriksaan Pembina"
+                  className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] px-3 dark:border-slate-700 dark:bg-slate-800"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#142b45] dark:text-white">
+                    Tanggal Mulai
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={periodFormStartDate}
+                    onChange={(e) => setPeriodFormStartDate(e.target.value)}
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] px-3 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold text-[#142b45] dark:text-white">
+                    Tanggal Selesai
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={periodFormEndDate}
+                    onChange={(e) => setPeriodFormEndDate(e.target.value)}
+                    className="mt-1 h-[38px] w-full rounded-[8px] border border-[#e1e8f0] px-3 dark:border-slate-700 dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-center gap-2.5 rounded-[8px] border border-slate-200 bg-slate-50/70 px-3 py-2.5 dark:border-slate-700 dark:bg-slate-800/50">
+                <input
+                  type="checkbox"
+                  checked={periodFormIsActive}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setPeriodFormIsActive(checked);
+                    if (checked) setPeriodFormStatus("AKTIF");
+                  }}
+                  className="h-4 w-4 rounded border-slate-300 text-[#087f80] focus:ring-[#087f80]"
+                />
+                <span className="text-[12.5px] font-medium text-[#142b45] dark:text-slate-200">
+                  Jadikan sebagai Periode EPSS Aktif utama (bawaan Beranda &
+                  Penilaian EPSS)
+                </span>
+              </label>
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+                <button
+                  type="button"
+                  disabled={savingPeriod}
+                  onClick={() => setShowPeriodModal(false)}
+                  className="h-[38px] rounded-[8px] border border-[#e1e8f0] px-4 font-semibold dark:border-slate-700"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPeriod}
+                  className="h-[38px] rounded-[8px] bg-[#10345b] px-5 font-semibold text-white hover:bg-[#142b45] disabled:opacity-50 dark:bg-[#1557b0]"
+                >
+                  {savingPeriod ? "Menyimpan..." : "Simpan Periode"}
                 </button>
               </div>
             </form>

@@ -8,6 +8,10 @@ import {
   calculateWeightedIps,
   ScoreableSubmission,
 } from "@/lib/epss-scoring";
+import {
+  getEpssPeriodsWithDefaults,
+  resolveDefaultEpssYear,
+} from "@/lib/epss-periods";
 
 export async function loadEpssWorkspaceData({
   requestedOpdId,
@@ -16,10 +20,15 @@ export async function loadEpssWorkspaceData({
 }: {
   requestedOpdId?: string;
   defaultOpdId?: string | null;
-  periodYear: number;
+  periodYear?: number;
 }) {
-  const [periods, opds, rawDomains, allPeriodSubmissions] = await Promise.all([
-    prisma.epssPeriod.findMany({ orderBy: { year: "desc" } }),
+  const periods = await getEpssPeriodsWithDefaults();
+  const resolvedYear =
+    typeof periodYear === "number" && Number.isInteger(periodYear)
+      ? periodYear
+      : resolveDefaultEpssYear(periods);
+
+  const [opds, rawDomains, allPeriodSubmissions] = await Promise.all([
     prisma.opd.findMany({ orderBy: { code: "asc" } }),
     prisma.epssDomain.findMany({
       orderBy: { code: "asc" },
@@ -35,7 +44,7 @@ export async function loadEpssWorkspaceData({
       },
     }),
     prisma.epssSubmission.findMany({
-      where: { periodYear },
+      where: { periodYear: resolvedYear },
       include: {
         indicator: true,
         documents: {
@@ -222,10 +231,12 @@ export async function loadEpssWorkspaceData({
   }));
 
   return {
+    selectedYear: resolvedYear,
     periods: periods.map((p) => ({
       year: p.year,
       label: p.label,
       status: p.status,
+      isActive: p.isActive,
     })),
     selectedOpd,
     allOpdSummaries,

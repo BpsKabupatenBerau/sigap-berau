@@ -4,13 +4,25 @@ import { ShieldAlert, ArrowLeft } from "lucide-react";
 import { getActiveSession, UserRole } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getRegistrationMode } from "@/lib/registration-settings";
+import { getEpssPeriodsWithDefaults } from "@/lib/epss-periods";
 import { UsersClient } from "@/components/users-client";
 
-export default async function UsersManagementPage() {
+export default async function UsersManagementPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const session = await getActiveSession();
   if (!session) {
     redirect("/login");
   }
+
+  const resolvedSearchParams = await searchParams;
+  const rawTab = resolvedSearchParams.tab;
+  const initialTab =
+    rawTab === "pending" || rawTab === "opds" || rawTab === "periods"
+      ? rawTab
+      : "users";
 
   // Only real Superadmin can access /dashboard/users
   if (session.realUser.role !== "SUPERADMIN") {
@@ -39,35 +51,58 @@ export default async function UsersManagementPage() {
     );
   }
 
-  const [users, opds, registrationMode] = await Promise.all([
-    prisma.user.findMany({
-      include: { opd: true },
-      orderBy: [{ createdAt: "desc" }, { name: "asc" }],
-    }),
-    prisma.opd.findMany({
-      orderBy: { code: "asc" },
-      select: {
-        id: true,
-        code: true,
-        name: true,
-        shortName: true,
-        category: true,
-        activity1Name: true,
-        activity2Name: true,
-        email: true,
-        phone: true,
-        address: true,
-        _count: {
-          select: {
-            users: true,
-            submissions: true,
-            assessmentResponses: true,
+  const [users, opds, registrationMode, periods, periodSubmissionCounts] =
+    await Promise.all([
+      prisma.user.findMany({
+        include: { opd: true },
+        orderBy: [{ createdAt: "desc" }, { name: "asc" }],
+      }),
+      prisma.opd.findMany({
+        orderBy: { code: "asc" },
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          shortName: true,
+          category: true,
+          activity1Name: true,
+          activity2Name: true,
+          email: true,
+          phone: true,
+          address: true,
+          _count: {
+            select: {
+              users: true,
+              submissions: true,
+              assessmentResponses: true,
+            },
           },
         },
-      },
-    }),
-    getRegistrationMode(),
-  ]);
+      }),
+      getRegistrationMode(),
+      getEpssPeriodsWithDefaults(),
+      prisma.epssSubmission.groupBy({
+        by: ["periodYear"],
+        _count: { _all: true },
+      }),
+    ]);
+
+  const submissionCountByYear = new Map<number, number>(
+    periodSubmissionCounts.map((item) => [item.periodYear, item._count._all])
+  );
+
+  const serializedPeriods = periods.map((p) => ({
+    id: p.id,
+    year: p.year,
+    label: p.label,
+    stage: p.stage,
+    status: p.status,
+    isActive: p.isActive,
+    startDate: p.startDate.toISOString(),
+    endDate: p.endDate.toISOString(),
+    description: p.description,
+    submissionCount: submissionCountByYear.get(p.year) || 0,
+  }));
 
   const serializedUsers = users.map((u) => {
     const ext = u as typeof u & {
@@ -96,6 +131,8 @@ export default async function UsersManagementPage() {
     <UsersClient
       users={serializedUsers}
       opds={opds}
+      periods={serializedPeriods}
+      initialTab={initialTab}
       initialRegistrationMode={registrationMode}
       realUserId={session.realUser.id}
       activeEffectiveUserId={session.effectiveUser.id}

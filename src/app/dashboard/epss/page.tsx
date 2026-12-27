@@ -14,7 +14,7 @@ export default async function EpssMainPage({
   }
 
   const params = await searchParams;
-  const selectedYear = Number(params.year || 2026);
+  const parsedYear = params.year ? Number(params.year) : undefined;
   const { effectiveUser } = session;
 
   // Operator OPD hanya dapat mengakses instansi OPD miliknya sendiri
@@ -26,15 +26,19 @@ export default async function EpssMainPage({
   const data = await loadEpssWorkspaceData({
     requestedOpdId: resolvedOpdId,
     defaultOpdId: effectiveUser.opdId,
-    periodYear: selectedYear,
+    periodYear:
+      typeof parsedYear === "number" && Number.isInteger(parsedYear)
+        ? parsedYear
+        : undefined,
   });
 
   return (
     <EpssWorkspaceClient
       mode="main"
       effectiveRole={effectiveUser.role}
+      isRealSuperadmin={session.realUser.role === "SUPERADMIN"}
       userOpdId={effectiveUser.opdId}
-      selectedYear={selectedYear}
+      selectedYear={data.selectedYear}
       periods={data.periods}
       selectedOpd={data.selectedOpd}
       allOpdSummaries={data.allOpdSummaries}

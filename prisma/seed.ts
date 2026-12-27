@@ -186,6 +186,17 @@ async function main() {
   await prisma.epssPeriod.createMany({
     data: [
       {
+        year: 2027,
+        label: "EPSS 2027 — Penilaian Mandiri & Bukti Dukung",
+        stage: "Tahap Persiapan & Unggah Bukti Dukung",
+        status: "AKTIF",
+        startDate: new Date("2027-01-15T00:00:00Z"),
+        endDate: new Date("2027-11-30T23:59:59Z"),
+        isActive: false,
+        description:
+          "Periode Evaluasi Penyelenggaraan Statistik Sektoral (EPSS) Tahun 2027 Kabupaten Berau.",
+      },
+      {
         year: 2026,
         label: "EPSS 2026 — Penilaian Mandiri & Bukti Dukung",
         stage: "Tahap Penilaian Mandiri & Pemeriksaan Pembina",

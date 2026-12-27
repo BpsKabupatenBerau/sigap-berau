@@ -155,6 +155,7 @@ export interface OpdProgressSummary {
 export function EpssWorkspaceClient({
   mode,
   effectiveRole,
+  isRealSuperadmin = false,
   userOpdId,
   selectedYear,
   periods,
@@ -164,9 +165,15 @@ export function EpssWorkspaceClient({
 }: {
   mode: "main" | "penilaian" | "upload";
   effectiveRole: UserRole;
+  isRealSuperadmin?: boolean;
   userOpdId: string | null;
   selectedYear: number;
-  periods: Array<{ year: number; label: string; status: string }>;
+  periods: Array<{
+    year: number;
+    label: string;
+    status: string;
+    isActive?: boolean;
+  }>;
   selectedOpd: OpdProgressSummary;
   allOpdSummaries: OpdProgressSummary[];
   domains: SerializedDomain[];
@@ -984,14 +991,27 @@ export function EpssWorkspaceClient({
             value={String(selectedYear)}
             onChange={(val) => handleYearChange(Number(val))}
             searchPlaceholder="Cari periode..."
-            className="w-[140px]"
+            className="w-[175px]"
             triggerClassName="h-[36px] px-3 text-[12.5px] font-medium"
-            popoverMinWidth={165}
+            popoverMinWidth={210}
             options={periods.map((p) => ({
               value: String(p.year),
-              label: `Periode ${p.year}`,
+              label: p.isActive
+                ? `Periode ${p.year} (Aktif)`
+                : `Periode ${p.year}`,
+              description: p.status === "SELESAI" ? "Arsip selesai" : p.label,
             }))}
           />
+
+          {isRealSuperadmin && (
+            <Link
+              href="/dashboard/users?tab=periods"
+              className="inline-flex h-[36px] items-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3 text-[12.5px] font-medium text-[#142b45] transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              title="Kelola daftar periode & tetapkan periode EPSS aktif"
+            >
+              <span>Atur Periode</span>
+            </Link>
+          )}
 
           {canUpload && firstIndicator && (
             <button
