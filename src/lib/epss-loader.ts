@@ -4,6 +4,10 @@ import {
   SerializedDomain,
   SerializedIndicatorExample,
 } from "@/components/epss-workspace-client";
+import {
+  calculateWeightedIps,
+  ScoreableSubmission,
+} from "@/lib/epss-scoring";
 
 export async function loadEpssWorkspaceData({
   requestedOpdId,
@@ -78,11 +82,15 @@ export async function loadEpssWorkspaceData({
     // Fallback aman bila tabel EpssIndicatorExample belum ada di database
   }
 
-  const totalIndicatorsCount = rawDomains.reduce(
-    (acc, d) =>
-      acc + d.aspects.reduce((aAcc, a) => aAcc + a.indicators.length, 0),
-    0
+  const allIndicators = rawDomains.flatMap((d) =>
+    d.aspects.flatMap((a) =>
+      a.indicators.map((ind) => ({
+        id: ind.id,
+        totalWeight: ind.totalWeight,
+      }))
+    )
   );
+  const totalIndicatorsCount = allIndicators.length;
 
   const allOpdSummaries: OpdProgressSummary[] = opds.map((opd) => {
     const subs = allPeriodSubmissions.filter((s) => s.opdId === opd.id);
@@ -100,19 +108,21 @@ export async function loadEpssWorkspaceData({
         ? Math.round((filledCount / totalIndicatorsCount) * 100)
         : 0;
 
-    let weightedSum = 0;
-    let totalWeightUsed = 0;
-    for (const s of subs) {
-      const score = s.maturityScore ?? s.selfScore;
-      if (score) {
-        weightedSum += score * s.indicator.totalWeight;
-        totalWeightUsed += s.indicator.totalWeight;
-      }
-    }
-    const estimatedIps =
-      totalWeightUsed > 0
-        ? (weightedSum / totalWeightUsed).toFixed(2).replace(".", ",")
-        : "1,00";
+    const subMap = new Map<string, ScoreableSubmission>(
+      subs.map((s) => [
+        s.indicatorId,
+        {
+          maturityScore: s.maturityScore,
+          selfScore: s.selfScore,
+          status: s.status,
+          documentsCount: s.documents.length,
+        },
+      ])
+    );
+    const { estimatedIps, predicate } = calculateWeightedIps(
+      allIndicators,
+      subMap
+    );
 
     return {
       id: opd.id,
@@ -129,6 +139,7 @@ export async function loadEpssWorkspaceData({
       documentCount,
       completionPct,
       estimatedIps,
+      ipsPredicate: predicate.label,
     };
   });
 

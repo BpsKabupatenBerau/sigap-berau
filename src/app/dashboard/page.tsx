@@ -5,6 +5,10 @@ import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { formatDateId } from "@/lib/utils";
+import {
+  calculateWeightedIps,
+  ScoreableSubmission,
+} from "@/lib/epss-scoring";
 import { redirect } from "next/navigation";
 
 export default async function DashboardOverviewPage({
@@ -21,11 +25,13 @@ export default async function DashboardOverviewPage({
   const selectedYear = Number(resolvedParams.year || 2026);
   const { effectiveUser } = session;
 
-  const [periods, opds, totalIndicators, submissions, schedules] =
+  const [periods, opds, allIndicators, submissions, schedules] =
     await Promise.all([
       prisma.epssPeriod.findMany({ orderBy: { year: "desc" } }),
       prisma.opd.findMany({ orderBy: { code: "asc" } }),
-      prisma.epssIndicator.count(),
+      prisma.epssIndicator.findMany({
+        select: { id: true, totalWeight: true },
+      }),
       prisma.epssSubmission.findMany({
         where: { periodYear: selectedYear },
         include: {
@@ -38,6 +44,8 @@ export default async function DashboardOverviewPage({
         include: { opd: true },
       }),
     ]);
+
+  const totalIndicators = allIndicators.length;
 
   const totalOpds = opds.length;
   const activeSchedulesCount = schedules.filter(
@@ -84,19 +92,21 @@ export default async function DashboardOverviewPage({
     const pct =
       totalIndicators > 0 ? Math.round((filled / totalIndicators) * 100) : 0;
 
-    let weightedSum = 0;
-    let totalWeightUsed = 0;
-    for (const sub of opdSubs) {
-      const score = sub.maturityScore ?? sub.selfScore;
-      if (score) {
-        weightedSum += score * sub.indicator.totalWeight;
-        totalWeightUsed += sub.indicator.totalWeight;
-      }
-    }
-    const estimatedIps =
-      totalWeightUsed > 0
-        ? (weightedSum / totalWeightUsed).toFixed(2).replace(".", ",")
-        : "1,00";
+    const subMap = new Map<string, ScoreableSubmission>(
+      opdSubs.map((sub) => [
+        sub.indicatorId,
+        {
+          maturityScore: sub.maturityScore,
+          selfScore: sub.selfScore,
+          status: sub.status,
+          documentsCount: sub.documents.length,
+        },
+      ])
+    );
+    const { estimatedIps, predicate } = calculateWeightedIps(
+      allIndicators,
+      subMap
+    );
 
     return {
       ...opd,
@@ -107,6 +117,8 @@ export default async function DashboardOverviewPage({
       docCount,
       pct,
       estimatedIps,
+      ipsPredicate: predicate.label,
+      ipsPredicateClass: predicate.textClass,
     };
   });
 
@@ -261,8 +273,15 @@ export default async function DashboardOverviewPage({
                       )}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 font-semibold text-[#10345b] dark:text-blue-300">
-                    {opd.estimatedIps}
+                  <td className="whitespace-nowrap px-4 py-3.5">
+                    <span className="font-semibold text-[#10345b] dark:text-blue-300">
+                      {opd.estimatedIps}
+                    </span>
+                    <span
+                      className={`ml-1.5 text-[11px] font-medium ${opd.ipsPredicateClass}`}
+                    >
+                      {opd.ipsPredicate}
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-5 py-3.5 text-right">
                     <Link

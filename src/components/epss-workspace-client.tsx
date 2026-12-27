@@ -41,6 +41,12 @@ import {
   ViewableDocument,
 } from "@/components/pdf-viewer-modal";
 import { MATURITY_LEVEL_LABELS } from "@/lib/epss-official-data";
+import {
+  calculateWeightedGroupIndex,
+  getBpsIndicatorScore,
+  getIpsPredicate,
+  getSelfEvidenceScore,
+} from "@/lib/epss-scoring";
 import { UserRole } from "@/lib/roles";
 import { formatBytes, formatDateId } from "@/lib/utils";
 
@@ -143,6 +149,7 @@ export interface OpdProgressSummary {
   documentCount: number;
   completionPct: number;
   estimatedIps: string;
+  ipsPredicate?: string;
 }
 
 export function EpssWorkspaceClient({
@@ -805,39 +812,50 @@ export function EpssWorkspaceClient({
               return matchStatus && matchQuery;
             });
 
-            const aspTotal = indicators.length;
-            const aspFilled = indicators.filter(
+            const allAspIndicators = asp.indicators;
+            const aspTotal = allAspIndicators.length;
+            const aspFilled = allAspIndicators.filter(
               (i) => i.submission && i.submission.status !== "BELUM_DIISI"
             ).length;
-            const aspVerified = indicators.filter(
+            const aspVerified = allAspIndicators.filter(
               (i) => i.submission?.status === "TERVERIFIKASI"
             ).length;
-            const aspDocs = indicators.reduce(
+            const aspDocs = allAspIndicators.reduce(
               (acc, i) => acc + (i.submission?.documents.length || 0),
               0
             );
-            const aspSelfList = indicators.filter((i) => i.submission?.selfScore);
-            const avgAspSelf =
-              aspSelfList.length > 0
-                ? (
-                    aspSelfList.reduce(
-                      (acc, i) => acc + (i.submission?.selfScore || 0),
-                      0
-                    ) / aspSelfList.length
-                  ).toFixed(1)
-                : "-";
-            const aspBpsList = indicators.filter(
-              (i) => i.submission?.maturityScore
+            const avgAspSelf = calculateWeightedGroupIndex(
+              allAspIndicators.map((i) => ({
+                totalWeight: i.totalWeight,
+                score: getSelfEvidenceScore(
+                  i.submission
+                    ? {
+                        selfScore: i.submission.selfScore,
+                        maturityScore: i.submission.maturityScore,
+                        status: i.submission.status,
+                        documentsCount: i.submission.documents.length,
+                      }
+                    : null
+                ),
+              })),
+              2
             );
-            const avgAspBps =
-              aspBpsList.length > 0
-                ? (
-                    aspBpsList.reduce(
-                      (acc, i) => acc + (i.submission?.maturityScore || 0),
-                      0
-                    ) / aspBpsList.length
-                  ).toFixed(1)
-                : "-";
+            const avgAspBps = calculateWeightedGroupIndex(
+              allAspIndicators.map((i) => ({
+                totalWeight: i.totalWeight,
+                score: getBpsIndicatorScore(
+                  i.submission
+                    ? {
+                        selfScore: i.submission.selfScore,
+                        maturityScore: i.submission.maturityScore,
+                        status: i.submission.status,
+                        documentsCount: i.submission.documents.length,
+                      }
+                    : null
+                ),
+              })),
+              2
+            );
 
             return {
               ...asp,
@@ -863,28 +881,38 @@ export function EpssWorkspaceClient({
           (acc, i) => acc + (i.submission?.documents.length || 0),
           0
         );
-        const domSelfScored = allDomInds.filter((i) => i.submission?.selfScore);
-        const avgDomSelf =
-          domSelfScored.length > 0
-            ? (
-                domSelfScored.reduce(
-                  (acc, i) => acc + (i.submission?.selfScore || 0),
-                  0
-                ) / domSelfScored.length
-              ).toFixed(2)
-            : "-";
-        const domBpsScored = allDomInds.filter(
-          (i) => i.submission?.maturityScore
+        const avgDomSelf = calculateWeightedGroupIndex(
+          allDomInds.map((i) => ({
+            totalWeight: i.totalWeight,
+            score: getSelfEvidenceScore(
+              i.submission
+                ? {
+                    selfScore: i.submission.selfScore,
+                    maturityScore: i.submission.maturityScore,
+                    status: i.submission.status,
+                    documentsCount: i.submission.documents.length,
+                  }
+                : null
+            ),
+          })),
+          2
         );
-        const avgDomBps =
-          domBpsScored.length > 0
-            ? (
-                domBpsScored.reduce(
-                  (acc, i) => acc + (i.submission?.maturityScore || 0),
-                  0
-                ) / domBpsScored.length
-              ).toFixed(2)
-            : "-";
+        const avgDomBps = calculateWeightedGroupIndex(
+          allDomInds.map((i) => ({
+            totalWeight: i.totalWeight,
+            score: getBpsIndicatorScore(
+              i.submission
+                ? {
+                    selfScore: i.submission.selfScore,
+                    maturityScore: i.submission.maturityScore,
+                    status: i.submission.status,
+                    documentsCount: i.submission.documents.length,
+                  }
+                : null
+            ),
+          })),
+          2
+        );
 
         return {
           dom,
@@ -1192,13 +1220,33 @@ export function EpssWorkspaceClient({
 
       {/* Strip Metrik Ringkas (4 Angka Utama OPD Aktif) */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-[12px] text-slate-500 dark:text-slate-400">
-            Estimasi IPS
-          </p>
-          <p className="mt-1 text-[22px] font-semibold text-[#10345b] dark:text-blue-300">
-            {selectedOpd.estimatedIps}
-          </p>
+        <div
+          className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"
+          title="Dihitung berbobot terhadap seluruh 38 indikator EPSS (total bobot 100%). Indikator tanpa bukti dukung bernilai 0."
+        >
+          {(() => {
+            const numericIps = Number(
+              selectedOpd.estimatedIps.replace(",", ".")
+            );
+            const pred = getIpsPredicate(
+              Number.isFinite(numericIps) ? numericIps : 0
+            );
+            return (
+              <>
+                <div className="flex items-center justify-between gap-2 text-[12px]">
+                  <span className="text-slate-500 dark:text-slate-400">
+                    Estimasi IPS
+                  </span>
+                  <span className={`font-semibold ${pred.textClass}`}>
+                    {selectedOpd.ipsPredicate || pred.label}
+                  </span>
+                </div>
+                <p className="mt-1 text-[22px] font-semibold text-[#10345b] dark:text-blue-300">
+                  {selectedOpd.estimatedIps}
+                </p>
+              </>
+            );
+          })()}
         </div>
 
         <div className="rounded-[10px] border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
