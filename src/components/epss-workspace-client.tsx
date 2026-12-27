@@ -2438,14 +2438,17 @@ export function EpssWorkspaceClient({
                     {uploadModalIndicator.submission.documents.map((d) => (
                       <div
                         key={d.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#e1e8f0] bg-white px-3 py-1.5 text-[12px] dark:border-slate-700 dark:bg-slate-900"
+                        className="flex items-center justify-between gap-2 rounded border border-[#e1e8f0] bg-white px-3 py-1.5 text-[12px] dark:border-slate-700 dark:bg-slate-900"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
                           <FileText className="h-4 w-4 shrink-0 text-[#1557b0]" />
-                          <span className="truncate font-semibold">
+                          <span
+                            className="truncate font-semibold"
+                            title={d.originalName}
+                          >
                             {d.originalName}
                           </span>
-                          <span className="text-slate-400">
+                          <span className="shrink-0 text-slate-400">
                             ({formatBytes(d.fileSize)})
                           </span>
                           {d.uploadedByRole === "WALIDATA" && (
@@ -2454,7 +2457,7 @@ export function EpssWorkspaceClient({
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -2760,39 +2763,72 @@ export function EpssWorkspaceClient({
             )}
 
             {/* Quick Evidence Preview inside Review Modal */}
-            <div className="mt-4 rounded-lg border border-[#e1e8f0] bg-[#f8fafc] p-3.5 text-[12px] dark:border-slate-800 dark:bg-slate-800/50">
-              <div className="flex items-center justify-between">
+            <div className="mt-4 overflow-hidden rounded-lg border border-[#e1e8f0] bg-[#f8fafc] p-3.5 text-[12px] dark:border-slate-800 dark:bg-slate-800/50">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-[#142b45] dark:text-white">
                   Bukti Dukung & Klaim Mandiri OPD (Level{" "}
-                  {reviewModalIndicator.submission?.selfScore || "-"}):
+                  {reviewModalIndicator.submission?.selfScore || "-"})
                 </span>
-                {reviewModalIndicator.submission?.documents.map((doc) => (
-                  <button
-                    key={doc.id}
-                    type="button"
-                    onClick={() =>
-                      setPreviewDoc({
-                        id: doc.id,
-                        originalName: doc.originalName,
-                        filePath: doc.filePath,
-                        mimeType: doc.mimeType,
-                        fileSize: doc.fileSize,
-                        targetLevel: doc.targetLevel,
-                        pageNumber: doc.pageNumber,
-                        description: doc.description,
-                        indicatorCode: reviewModalIndicator.code,
-                        indicatorName: reviewModalIndicator.name,
-                        opdName: selectedOpd.name,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded bg-[#10345b] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1557b0]"
-                  >
-                    <Eye className="h-3 w-3" />
-                    <span>Buka PDF: {doc.originalName}</span>
-                  </button>
-                ))}
+                <span className="text-[11px] text-slate-400">
+                  {reviewModalIndicator.submission?.documents.length || 0} berkas
+                </span>
               </div>
-              <p className="mt-2 whitespace-pre-line text-slate-600 dark:text-slate-300">
+
+              {reviewModalIndicator.submission &&
+                reviewModalIndicator.submission.documents.length > 0 && (
+                  <div className="mt-2 space-y-1.5">
+                    {reviewModalIndicator.submission.documents.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flex min-w-0 items-center justify-between gap-2 rounded-[7px] border border-[#e1e8f0] bg-white px-2.5 py-1.5 dark:border-slate-700 dark:bg-slate-900"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewDoc({
+                              id: doc.id,
+                              originalName: doc.originalName,
+                              filePath: doc.filePath,
+                              mimeType: doc.mimeType,
+                              fileSize: doc.fileSize,
+                              targetLevel: doc.targetLevel,
+                              pageNumber: doc.pageNumber,
+                              description: doc.description,
+                              indicatorCode: reviewModalIndicator.code,
+                              indicatorName: reviewModalIndicator.name,
+                              opdName: selectedOpd.name,
+                            })
+                          }
+                          title={`Buka pratinjau: ${doc.originalName}`}
+                          className="flex min-w-0 flex-1 items-center gap-1.5 text-left font-semibold text-[#10345b] hover:text-[#1557b0] hover:underline dark:text-blue-300"
+                        >
+                          <Eye className="h-3.5 w-3.5 shrink-0 text-[#087f80]" />
+                          <span className="truncate">{doc.originalName}</span>
+                        </button>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {doc.uploadedByRole === "WALIDATA" && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                              Walidata
+                            </span>
+                          )}
+                          <span className="text-[11px] text-slate-400">
+                            {formatBytes(doc.fileSize)}
+                          </span>
+                          <a
+                            href={doc.filePath}
+                            download={doc.originalName}
+                            title={`Unduh ${doc.originalName}`}
+                            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+              <p className="mt-2.5 break-words whitespace-pre-line text-slate-600 dark:text-slate-300">
                 {reviewModalIndicator.submission?.narrative ||
                   "Operator OPD belum menuliskan narasi penjelasan bukti dukung."}
               </p>
@@ -2845,7 +2881,7 @@ export function EpssWorkspaceClient({
                 <label className="block font-bold text-[#142b45] dark:text-white">
                   Status Keputusan Pemeriksaan
                 </label>
-                <div className="mt-1.5 flex gap-3">
+                <div className="mt-1.5 flex flex-wrap gap-2.5">
                   <button
                     type="button"
                     onClick={() => setReviewStatus("TERVERIFIKASI")}
